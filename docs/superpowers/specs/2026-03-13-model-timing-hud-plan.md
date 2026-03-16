@@ -295,7 +295,7 @@ Currently `axiomStatus()` returns early before stdin is read (line 247). The `mo
 
 ## Step 4: `SKILL.md` — Add Timing Instrumentation
 
-**File:** `/Users/guilherme.petris/Documents/the-axiom/SKILL.md`
+**File:** `SKILL.md (repo root)`
 **Dependencies:** Step 1 (the CLI commands must exist)
 **Model routing for executor:** Sonnet (careful text editing)
 
@@ -416,7 +416,7 @@ This step modifies a prompt file, not executable code. Testing is done via:
 
 ## Step 5: Cancellation & Failure Flows
 
-**File:** `/Users/guilherme.petris/Documents/the-axiom/SKILL.md`
+**File:** `SKILL.md (repo root)`
 **Dependencies:** Steps 1, 2, 4
 **Model routing for executor:** Sonnet
 
@@ -477,7 +477,7 @@ When a stage passes after corrections were applied (Stages 3, 4, 5), the `--end-
 
 ## Step 6: Resume Flow Verification
 
-**File:** `/Users/guilherme.petris/Documents/the-axiom/SKILL.md` (minor addition)
+**File:** `SKILL.md (repo root)` (minor addition)
 **Dependencies:** Steps 1, 4
 **Model routing for executor:** Sonnet
 
@@ -590,7 +590,7 @@ Steps 4-6 all modify SKILL.md — must be sequential, ideally same executor.
 | `axiom-timing.mjs` | `~/.claude/hud/axiom-timing.mjs` | CREATE |
 | `axiom-summary.mjs` | `~/.claude/hud/axiom-summary.mjs` | CREATE |
 | `axiom-hud.mjs` | `~/.claude/hud/axiom-hud.mjs` | MODIFY |
-| `SKILL.md` | `/Users/guilherme.petris/Documents/the-axiom/SKILL.md` | MODIFY |
+| `SKILL.md` | `SKILL.md (repo root)` | MODIFY |
 | `model-usage-runs/` | `~/.claude/hud/model-usage-runs/` | CREATE (dir, by axiom-timing.mjs --init) |
 | `model-timing.json` | `.axiom/state/{run_id}/model-timing.json` | CREATE (per-run, by axiom-timing.mjs) |
 | Design spec | `docs/superpowers/specs/2026-03-13-model-timing-hud-design.md` | READ ONLY (reference) |

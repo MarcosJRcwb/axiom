@@ -12,12 +12,7 @@ You state the premise. Opus derives the plan and reviews the result. Sonnet agen
 /axiom "add stripe webhook handler"
 ```
 
-<details>
-<summary>See the full pipeline in action</summary>
-
 ![Demo](docs/demo.gif)
-
-</details>
 
 ---
 

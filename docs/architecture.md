@@ -1,14 +1,16 @@
 # Architecture
 
-The Shaman Pipe is a Claude Code skill — a single `SKILL.md` file that Claude Code loads and follows as orchestration instructions. There is no runtime, no server, no compiled code.
+Axiom is a Claude Code skill — a single `SKILL.md` file that Claude Code loads and follows as orchestration instructions. There is no runtime, no server, no compiled code.
 
 ## Core Concept
 
-The pipeline is a **gated sequential workflow** with eight stages. Each stage has:
+The pipeline is a **gated sequential workflow** with seven stages plus a brainstorming pre-stage. Each stage has:
 
 - A **model assignment** (Opus, Sonnet, or Haiku)
 - A **gate condition** that must pass before the next stage begins
 - A **failure handler** that classifies problems and routes to correction strategies
+
+The design follows a first-principles approach: establish constraints before implementation, enforce them via contracts, verify against them after implementation, and only commit when no contradictions remain.
 
 ## Model Routing
 
@@ -16,9 +18,9 @@ The pipeline is a **gated sequential workflow** with eight stages. Each stage ha
 |------|-------|-----|
 | Design, planning, review | Opus | Architectural decisions need the strongest reasoning |
 | Implementation | Sonnet | Fast, capable code generation against clear contracts |
-| Validation, environment, commit | Haiku | Mechanical checks that don't need deep reasoning |
+| Verification, environment, commit | Haiku | Mechanical checks that don't need deep reasoning |
 
-This mirrors a real engineering org: senior architects design and review, mid-level engineers implement against specs, junior engineers run the test suite and handle merges.
+This mirrors a real engineering org: senior architects design and review, mid-level engineers implement against specs, and automated systems handle verification and deployment.
 
 ## Data Flow
 
@@ -26,23 +28,23 @@ This mirrors a real engineering org: senior architects design and review, mid-le
 User input (feature description / ticket / spec)
   │
   ▼
-Brainstorming → docs/superpowers/specs/YYYY-MM-DD-{topic}-design.md (committed)
+Brainstorming → design spec document (committed to repo)
   │
   ▼
-Stage 0 → .shaman-pipe/state/{run-id}/design.json
+Stage 0 → .axiom/state/{run-id}/design.json
   │
   ▼
-Stage 1 → .shaman-pipe/worktrees/pool.json (slot claimed)
+Stage 1 → .axiom/worktrees/pool.json (slot claimed)
   │
   ▼
-Stage 2 → .shaman-pipe/state/{run-id}/feature-plan.json
-         → .shaman-pipe/state/{run-id}/contracts/{unit-id}.json (per unit)
+Stage 2 → .axiom/state/{run-id}/feature-plan.json
+         → .axiom/state/{run-id}/contracts/{unit-id}.json (per unit)
   │
   ▼
-Stage 3 → Code written in .shaman-pipe/worktrees/{slot}/ (one branch per feature)
+Stage 3 → Code written in .axiom/worktrees/{slot}/ (one branch per feature)
   │
   ▼
-Stage 4 → .shaman-pipe/state/{run-id}/validation-report.json
+Stage 4 → .axiom/state/{run-id}/validation-report.json
   │
   ▼
 Stage 5 → Gate pass/fail (Opus review, no persistent artifact)
@@ -64,7 +66,7 @@ This prevents scope creep, ensures architectural consistency, and makes the impl
 
 ## Self-Correction
 
-Failures at validation gates are classified before retrying:
+Failures at verification gates are classified before retrying:
 
 ```
 Test fails → classify failure type
@@ -80,21 +82,21 @@ Escalation report → human
 
 ## State Management
 
-All state is file-based JSON under `.shaman-pipe/`. No database, no external service. State is designed to be:
+All state is file-based JSON under `.axiom/`. No database, no external service. State is designed to be:
 
 - **Resumable**: `run-state.json` tracks the current stage, so `--resume` can pick up exactly where a crash left off
 - **Observable**: Every decision is written to disk as it happens — you can inspect contracts, plans, and reports at any time
-- **Disposable**: Delete `.shaman-pipe/state/{run-id}/` to clean up a run completely
+- **Disposable**: Delete `.axiom/state/{run-id}/` to clean up a run completely
 
 ## Worktree Isolation
 
 Each active feature gets its own git worktree:
 
 ```
-.shaman-pipe/worktrees/
+.axiom/worktrees/
 ├── pool.json          # Tracks which slots are available/claimed
-├── feature-1/         # git worktree for run sp-a3f2c1d9
-├── feature-2/         # git worktree for run sp-b7e4f2a1
+├── feature-1/         # git worktree for run ax-a3f2c1d9
+├── feature-2/         # git worktree for run ax-b7e4f2a1
 └── feature-3/         # available
 ```
 

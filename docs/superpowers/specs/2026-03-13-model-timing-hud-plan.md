@@ -11,15 +11,15 @@
 Six implementation steps, ordered by dependency chain. Each step is independently testable.
 The plan follows the spec's "Implementation Order" exactly.
 
-**New files:** 2 (`shaman-timing.mjs`, `shaman-summary.mjs`)
-**Modified files:** 2 (`shaman-hud.mjs`, `SKILL.md`)
+**New files:** 2 (`axiom-timing.mjs`, `axiom-summary.mjs`)
+**Modified files:** 2 (`axiom-hud.mjs`, `SKILL.md`)
 **New directory:** 1 (`~/.claude/hud/model-usage-runs/`)
 
 ---
 
-## Step 1: `shaman-timing.mjs` — CLI Helper
+## Step 1: `axiom-timing.mjs` — CLI Helper
 
-**File:** `~/.claude/hud/shaman-timing.mjs`
+**File:** `~/.claude/hud/axiom-timing.mjs`
 **Dependencies:** None (first in chain)
 **Model routing for executor:** Sonnet (standard Node.js CLI, well-defined spec)
 
@@ -35,7 +35,7 @@ state mutations. Follow the patterns established in `~/.claude/hud/skill-tracker
 
 | Command | Args | Behavior |
 |---------|------|----------|
-| `--init` | `<run_id> <feature_slug>` | 1. Derive state dir from CWD: `${CWD}/.shaman-pipe/state/${run_id}/`. 2. Create `model-timing.json` with `{ version: "1.0", run_id, feature_slug, status: "running", stages: [], completed_at: null }`. 3. Ensure `~/.claude/hud/model-usage-runs/` directory exists (`mkdirSync recursive`). |
+| `--init` | `<run_id> <feature_slug>` | 1. Derive state dir from CWD: `${CWD}/.axiom/state/${run_id}/`. 2. Create `model-timing.json` with `{ version: "1.0", run_id, feature_slug, status: "running", stages: [], completed_at: null }`. 3. Ensure `~/.claude/hud/model-usage-runs/` directory exists (`mkdirSync recursive`). |
 | `--start-stage` | `<N> <label> <model_tier>` | 1. Read `run-state.json` from CWD to get `run_id`. 2. Read `model-timing.json`. 3. Append to `stages[]`: `{ stage: N, label, model_tier, started_at: new Date().toISOString(), ended_at: null, duration_ms: null, exit_reason: null }`. 4. Write back. |
 | `--end-stage` | `<N> <exit_reason>` | 1. Find stage entry where `stage === N` and `ended_at === null`. 2. Set `ended_at = now`, compute `duration_ms = new Date(ended_at) - new Date(started_at)`. 3. For Stage 3 specifically: compute `wall_clock_ms` from stage start/end, compute `duration_ms` as sum of all `agents[].duration_ms` (only those with non-null duration). 4. Set `exit_reason`. 5. Write back. |
 | `--start-agent` | `<stage_N> <unit_id> <model_tier>` | 1. Find stage entry where `stage === N`. 2. Initialize `agents: []` if not present. 3. Append `{ unit_id, model_tier, started_at: now, ended_at: null, duration_ms: null }`. 4. Write back. |
@@ -46,7 +46,7 @@ state mutations. Follow the patterns established in `~/.claude/hud/skill-tracker
 
 ### Key design decisions
 
-- **State file discovery:** `--init` takes `run_id` directly. All other commands read `CWD/.shaman-pipe/state/run-state.json` to discover `run_id`, then operate on `CWD/.shaman-pipe/state/${run_id}/model-timing.json`.
+- **State file discovery:** `--init` takes `run_id` directly. All other commands read `CWD/.axiom/state/run-state.json` to discover `run_id`, then operate on `CWD/.axiom/state/${run_id}/model-timing.json`.
 - **Stage N is parsed as integer** from argv: `parseInt(args[0], 10)`.
 - **Idempotent guards:** `--start-stage` should warn to stderr (not crash) if a stage entry for N already exists with a non-null `started_at`. `--end-stage` should warn if no matching open entry found.
 - **No `process.exit(1)` on missing state files** — timing is best-effort. Print warning to stderr, exit 0.
@@ -54,7 +54,7 @@ state mutations. Follow the patterns established in `~/.claude/hud/skill-tracker
 
 ### Acceptance criteria
 
-- [ ] `node shaman-timing.mjs --init test123 "my-feature"` creates `model-timing.json` with correct schema and creates `~/.claude/hud/model-usage-runs/`
+- [ ] `node axiom-timing.mjs --init test123 "my-feature"` creates `model-timing.json` with correct schema and creates `~/.claude/hud/model-usage-runs/`
 - [ ] `--start-stage 0 "Clarity Ritual" opus` appends a stage entry with `started_at` populated, `ended_at` null
 - [ ] `--end-stage 0 success` computes `duration_ms` correctly (non-zero positive integer)
 - [ ] `--start-agent 3 webhook-handler sonnet` + `--end-agent 3 webhook-handler` records agent timing
@@ -67,39 +67,39 @@ state mutations. Follow the patterns established in `~/.claude/hud/skill-tracker
 
 ### Testing strategy
 
-Create a temp directory structure mimicking `.shaman-pipe/state/{run_id}/` and `run-state.json`.
+Create a temp directory structure mimicking `.axiom/state/{run_id}/` and `run-state.json`.
 Run the full lifecycle sequence:
 
 ```bash
 # Setup
-mkdir -p /tmp/test-timing/.shaman-pipe/state
-echo '{"active":true,"run_id":"test123","stage":0}' > /tmp/test-timing/.shaman-pipe/state/run-state.json
+mkdir -p /tmp/test-timing/.axiom/state
+echo '{"active":true,"run_id":"test123","stage":0}' > /tmp/test-timing/.axiom/state/run-state.json
 
 # Test init
-cd /tmp/test-timing && node ~/.claude/hud/shaman-timing.mjs --init test123 "my-feature"
-# Verify: cat .shaman-pipe/state/test123/model-timing.json — should have version, run_id, empty stages
+cd /tmp/test-timing && node ~/.claude/hud/axiom-timing.mjs --init test123 "my-feature"
+# Verify: cat .axiom/state/test123/model-timing.json — should have version, run_id, empty stages
 
 # Test stage lifecycle
-node ~/.claude/hud/shaman-timing.mjs --start-stage 0 "Clarity Ritual" opus
+node ~/.claude/hud/axiom-timing.mjs --start-stage 0 "Clarity Ritual" opus
 # Verify: stages[0] has started_at, no ended_at
 
 sleep 1
-node ~/.claude/hud/shaman-timing.mjs --end-stage 0 success
+node ~/.claude/hud/axiom-timing.mjs --end-stage 0 success
 # Verify: stages[0] has ended_at, duration_ms > 0
 
 # Test agent lifecycle (Stage 3)
-node ~/.claude/hud/shaman-timing.mjs --start-stage 3 "The Summoning" sonnet
-node ~/.claude/hud/shaman-timing.mjs --start-agent 3 webhook-handler sonnet
-node ~/.claude/hud/shaman-timing.mjs --start-agent 3 webhook-types sonnet
+node ~/.claude/hud/axiom-timing.mjs --start-stage 3 "The Summoning" sonnet
+node ~/.claude/hud/axiom-timing.mjs --start-agent 3 webhook-handler sonnet
+node ~/.claude/hud/axiom-timing.mjs --start-agent 3 webhook-types sonnet
 sleep 1
-node ~/.claude/hud/shaman-timing.mjs --end-agent 3 webhook-handler
-node ~/.claude/hud/shaman-timing.mjs --end-agent 3 webhook-types
-node ~/.claude/hud/shaman-timing.mjs --end-stage 3 success
+node ~/.claude/hud/axiom-timing.mjs --end-agent 3 webhook-handler
+node ~/.claude/hud/axiom-timing.mjs --end-agent 3 webhook-types
+node ~/.claude/hud/axiom-timing.mjs --end-stage 3 success
 # Verify: wall_clock_ms and duration_ms both populated, duration_ms = sum of agents
 
 # Test cancel with open entries
-node ~/.claude/hud/shaman-timing.mjs --start-stage 4 "Validation Rite" haiku
-node ~/.claude/hud/shaman-timing.mjs --cancel
+node ~/.claude/hud/axiom-timing.mjs --start-stage 4 "Validation Rite" haiku
+node ~/.claude/hud/axiom-timing.mjs --cancel
 # Verify: stage 4 has exit_reason "interrupted", status "cancelled"
 
 # Verify model-usage-runs dir exists
@@ -108,10 +108,10 @@ ls ~/.claude/hud/model-usage-runs/
 
 ---
 
-## Step 2: `shaman-summary.mjs` — Terminal Table + Usage Fragment
+## Step 2: `axiom-summary.mjs` — Terminal Table + Usage Fragment
 
-**File:** `~/.claude/hud/shaman-summary.mjs`
-**Dependencies:** Step 1 (reads `model-timing.json` written by `shaman-timing.mjs`)
+**File:** `~/.claude/hud/axiom-summary.mjs`
+**Dependencies:** Step 1 (reads `model-timing.json` written by `axiom-timing.mjs`)
 **Model routing for executor:** Sonnet
 
 ### What to implement
@@ -124,10 +124,10 @@ A Node.js CLI script that:
 ### CLI interface
 
 ```
-node ~/.claude/hud/shaman-summary.mjs --run-id <run_id>
+node ~/.claude/hud/axiom-summary.mjs --run-id <run_id>
 ```
 
-The script reads `CWD/.shaman-pipe/state/{run_id}/model-timing.json`. If not found, exit 0 with no output (spec: "exits cleanly with no output").
+The script reads `CWD/.axiom/state/{run_id}/model-timing.json`. If not found, exit 0 with no output (spec: "exits cleanly with no output").
 
 ### Terminal table format
 
@@ -171,7 +171,7 @@ After printing the table, write `~/.claude/hud/model-usage-runs/{run_id}.json`:
 
 ### Acceptance criteria
 
-- [ ] `node shaman-summary.mjs --run-id test123` prints a correctly formatted box-drawing table to stdout
+- [ ] `node axiom-summary.mjs --run-id test123` prints a correctly formatted box-drawing table to stdout
 - [ ] Stage 3 agents appear as indented rows with tree characters
 - [ ] Correction stages are yellow, escalation stages are red
 - [ ] Incomplete stages show "interrupted"
@@ -194,17 +194,17 @@ Create a mock `model-timing.json` with known values (use the example from the sp
 
 ---
 
-## Step 3: `shaman-hud.mjs` — Add `modelTimingSegment()`
+## Step 3: `axiom-hud.mjs` — Add `modelTimingSegment()`
 
-**File:** `~/.claude/hud/shaman-hud.mjs` (modify existing)
-**Dependencies:** Step 2 (reads usage fragments written by `shaman-summary.mjs`)
+**File:** `~/.claude/hud/axiom-hud.mjs` (modify existing)
+**Dependencies:** Step 2 (reads usage fragments written by `axiom-summary.mjs`)
 **Model routing for executor:** Sonnet
 
 ### What to implement
 
-Add a `modelTimingSegment()` function and wire it into both `shamanStatus()` and `fallback()`.
+Add a `modelTimingSegment()` function and wire it into both `axiomStatus()` and `fallback()`.
 
-### Changes to `shaman-hud.mjs`
+### Changes to `axiom-hud.mjs`
 
 #### 1. Add imports
 
@@ -239,9 +239,9 @@ Logic:
    - Sonnet and Haiku are always default/green.
 8. Return `" | " + segments.join(" ")` (note the ` | ` separator with pipe character).
 
-#### 3. Wire into `shamanStatus()`
+#### 3. Wire into `axiomStatus()`
 
-At the end of the `shamanStatus()` function (line 121), before returning, append the model timing segment:
+At the end of the `axiomStatus()` function (line 121), before returning, append the model timing segment:
 
 ```javascript
 // Current return (line 121):
@@ -264,11 +264,11 @@ if (timing) parts.push(timing.trim());
 // Or alternatively, since timing already includes " | ", append directly to the output string
 ```
 
-**Important nuance:** `shamanStatus()` returns a single string, so append `timing` directly. `fallback()` uses a `parts[]` array joined by double-space, so the `|` separator should be part of the timing string itself. The simplest approach: if `modelTimingSegment()` returns non-empty, push the entire `"| O:Xm S:Xm"` string (with the pipe) as a part.
+**Important nuance:** `axiomStatus()` returns a single string, so append `timing` directly. `fallback()` uses a `parts[]` array joined by double-space, so the `|` separator should be part of the timing string itself. The simplest approach: if `modelTimingSegment()` returns non-empty, push the entire `"| O:Xm S:Xm"` string (with the pipe) as a part.
 
 #### 5. Handle the stdin flow issue
 
-Currently `shamanStatus()` returns early before stdin is read (line 247). The `modelTimingSegment()` function does NOT need stdin — it reads files. This is correct; no change needed to the main flow.
+Currently `axiomStatus()` returns early before stdin is read (line 247). The `modelTimingSegment()` function does NOT need stdin — it reads files. This is correct; no change needed to the main flow.
 
 ### Acceptance criteria
 
@@ -286,7 +286,7 @@ Currently `shamanStatus()` returns early before stdin is read (line 247). The `m
 1. Create mock fragment files in `~/.claude/hud/model-usage-runs/`:
    - One with `completed_at_epoch` = now (within window)
    - One with `completed_at_epoch` = 6 hours ago (outside window, should be purged)
-2. Run `echo '{}' | node ~/.claude/hud/shaman-hud.mjs` and verify timing segment appears
+2. Run `echo '{}' | node ~/.claude/hud/axiom-hud.mjs` and verify timing segment appears
 3. Verify the stale fragment was deleted after the run
 4. Test with empty directory -> no timing segment
 5. Test with directory missing -> no timing segment, no crash
@@ -295,13 +295,13 @@ Currently `shamanStatus()` returns early before stdin is read (line 247). The `m
 
 ## Step 4: `SKILL.md` — Add Timing Instrumentation
 
-**File:** `/Users/guilherme.petris/Documents/the-shaman-pipe/SKILL.md`
+**File:** `/Users/guilherme.petris/Documents/the-axiom/SKILL.md`
 **Dependencies:** Step 1 (the CLI commands must exist)
 **Model routing for executor:** Sonnet (careful text editing)
 
 ### What to implement
 
-Insert `Bash("node ~/.claude/hud/shaman-timing.mjs ...")` calls at every stage boundary in SKILL.md.
+Insert `Bash("node ~/.claude/hud/axiom-timing.mjs ...")` calls at every stage boundary in SKILL.md.
 These are prompt-level instructions — the LLM executing SKILL.md will run them as Bash commands.
 
 ### Instrumentation points (14 insertion locations)
@@ -310,21 +310,21 @@ These are prompt-level instructions — the LLM executing SKILL.md will run them
 
 #### Stage 0 start (after "Initialize run state", ~line 213)
 
-Insert after the `Write(".shaman-pipe/state/run-state.json", ...)` block:
+Insert after the `Write(".axiom/state/run-state.json", ...)` block:
 
 ```
 Initialize model timing:
-Bash("node ~/.claude/hud/shaman-timing.mjs --init {run-id} \"{feature_slug}\" || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 0 \"Clarity Ritual\" opus || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --init {run-id} \"{feature_slug}\" || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 0 \"Clarity Ritual\" opus || true")
 ```
 
 #### Stage 0 -> Stage 1 transition (~line 625)
 
-Insert before the `Write(".shaman-pipe/state/run-state.json", { stage: 1, ... })`:
+Insert before the `Write(".axiom/state/run-state.json", { stage: 1, ... })`:
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 0 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 1 \"Environment Reading\" haiku || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 0 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 1 \"Environment Reading\" haiku || true")
 ```
 
 **For `exit_reason`:** The spec defines three values: `success`, `correction`, `escalation`. At the end of Stage 0, always use `success` (Stage 0 doesn't have a correction loop — it has the Socratic ambiguity loop, which is not a "correction"). For later stages that enter the Adaptive Correction System, the exit_reason should reflect the outcome. This is a **user decision point** — see "Key decisions requiring user input" below.
@@ -332,15 +332,15 @@ Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 1 \"Environment Reading
 #### Stage 1 -> Stage 2 transition (~line 780)
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 1 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 2 \"Contract Ceremony\" opus || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 1 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 2 \"Contract Ceremony\" opus || true")
 ```
 
 #### Stage 2 -> Stage 3 transition (~line 950)
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 2 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 3 \"The Summoning\" sonnet || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 2 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 3 \"The Summoning\" sonnet || true")
 ```
 
 #### Stage 3 per-agent start (inside the per-agent TaskCreate block, ~line 992)
@@ -348,7 +348,7 @@ Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 3 \"The Summoning\" son
 Before each agent TaskCreate, add:
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-agent 3 {unit-id} sonnet || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-agent 3 {unit-id} sonnet || true")
 ```
 
 #### Stage 3 per-agent complete (after agent validation, ~line 1056)
@@ -356,36 +356,36 @@ Bash("node ~/.claude/hud/shaman-timing.mjs --start-agent 3 {unit-id} sonnet || t
 After each agent's inline contract gate passes:
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-agent 3 {unit-id} || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-agent 3 {unit-id} || true")
 ```
 
 #### Stage 3 -> Stage 4 transition (~line 1144)
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 3 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 4 \"Validation Rite\" haiku || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 3 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 4 \"Validation Rite\" haiku || true")
 ```
 
 #### Stage 4 -> Stage 5 transition (~line 1290)
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 4 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 5 \"Final Judgment\" opus || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 4 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 5 \"Final Judgment\" opus || true")
 ```
 
 #### Stage 5 -> Stage 6 transition (~line 1401)
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 5 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 6 \"The Sealing\" haiku || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 5 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 6 \"The Sealing\" haiku || true")
 ```
 
 #### Stage 6 completion (after cleanup, before clearing run-state, ~line 1518)
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 6 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --complete || true")
-Bash("node ~/.claude/hud/shaman-summary.mjs --run-id {run-id} || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 6 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --complete || true")
+Bash("node ~/.claude/hud/axiom-summary.mjs --run-id {run-id} || true")
 ```
 
 ### Ticket mode and spec mode
@@ -399,30 +399,30 @@ For `--spec` mode, Stage 0 still runs (spec-seeded mode), so the instrumentation
 
 - [ ] Every stage boundary has paired `--end-stage` / `--start-stage` calls
 - [ ] Stage 3 agent lifecycle has `--start-agent` before TaskCreate and `--end-agent` after contract gate
-- [ ] Stage 6 completion has `--end-stage 6` + `--complete` + `shaman-summary.mjs` invocation
+- [ ] Stage 6 completion has `--end-stage 6` + `--complete` + `axiom-summary.mjs` invocation
 - [ ] All timing Bash calls include `|| true` (non-blocking)
 - [ ] Ticket mode has `--init` at its entry point
 - [ ] Timing calls use the correct `run-id` variable (matching SKILL.md's existing `{run-id}` convention)
-- [ ] The `--init` call comes AFTER `mkdir -p .shaman-pipe/state/{run-id}/contracts` (directory must exist)
+- [ ] The `--init` call comes AFTER `mkdir -p .axiom/state/{run-id}/contracts` (directory must exist)
 
 ### Testing strategy
 
 This step modifies a prompt file, not executable code. Testing is done via:
 1. **Manual review:** Read the modified SKILL.md and verify every stage boundary has timing calls
-2. **Dry run:** Execute a real pipeline run (`/the-shaman-pipe "test feature"`) and verify `model-timing.json` populates
-3. **Grep audit:** `grep -c "shaman-timing" SKILL.md` should return ~14 (2 per stage transition + agent calls)
+2. **Dry run:** Execute a real pipeline run (`/the-axiom "test feature"`) and verify `model-timing.json` populates
+3. **Grep audit:** `grep -c "axiom-timing" SKILL.md` should return ~14 (2 per stage transition + agent calls)
 
 ---
 
 ## Step 5: Cancellation & Failure Flows
 
-**File:** `/Users/guilherme.petris/Documents/the-shaman-pipe/SKILL.md`
+**File:** `/Users/guilherme.petris/Documents/the-axiom/SKILL.md`
 **Dependencies:** Steps 1, 2, 4
 **Model routing for executor:** Sonnet
 
 ### What to implement
 
-Add `--cancel`/`--fail` + `shaman-summary.mjs` invocation to the three termination flows in SKILL.md.
+Add `--cancel`/`--fail` + `axiom-summary.mjs` invocation to the three termination flows in SKILL.md.
 
 #### Cancellation flow (line ~2243, "Pipeline Cancellation" section)
 
@@ -430,8 +430,8 @@ Insert after Step 6 (write partial run log) and before Step 7 (clear run state):
 
 ```
 Step 6b: Record timing data:
-  Bash("node ~/.claude/hud/shaman-timing.mjs --cancel || true")
-  Bash("node ~/.claude/hud/shaman-summary.mjs --run-id {run-id} || true")
+  Bash("node ~/.claude/hud/axiom-timing.mjs --cancel || true")
+  Bash("node ~/.claude/hud/axiom-summary.mjs --run-id {run-id} || true")
 ```
 
 #### REJECT verdict (line ~1380, Stage 5 REJECT action)
@@ -439,8 +439,8 @@ Step 6b: Record timing data:
 Insert after step 3 (release pool slot) and before step 4 (clear run state):
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --fail || true")
-Bash("node ~/.claude/hud/shaman-summary.mjs --run-id {run-id} || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --fail || true")
+Bash("node ~/.claude/hud/axiom-summary.mjs --run-id {run-id} || true")
 ```
 
 #### Checkpoint "Cancel pipeline" response (line ~1924)
@@ -460,15 +460,15 @@ When a stage passes after corrections were applied (Stages 3, 4, 5), the `--end-
 
 ### Acceptance criteria
 
-- [ ] Cancellation flow calls `--cancel` then `shaman-summary.mjs`
-- [ ] REJECT verdict calls `--fail` then `shaman-summary.mjs`
+- [ ] Cancellation flow calls `--cancel` then `axiom-summary.mjs`
+- [ ] REJECT verdict calls `--fail` then `axiom-summary.mjs`
 - [ ] Terminal summary is printed for cancelled/failed runs (partial table)
 - [ ] Usage fragment is written for cancelled/failed runs (partial totals)
 - [ ] All calls include `|| true`
 
 ### Testing strategy
 
-1. Start a pipeline, cancel via `touch .shaman-pipe/CANCEL` during Stage 2
+1. Start a pipeline, cancel via `touch .axiom/CANCEL` during Stage 2
 2. Verify `model-timing.json` shows status "cancelled", open stages are "interrupted"
 3. Verify terminal summary prints with partial data
 4. Verify usage fragment exists in `~/.claude/hud/model-usage-runs/`
@@ -477,7 +477,7 @@ When a stage passes after corrections were applied (Stages 3, 4, 5), the `--end-
 
 ## Step 6: Resume Flow Verification
 
-**File:** `/Users/guilherme.petris/Documents/the-shaman-pipe/SKILL.md` (minor addition)
+**File:** `/Users/guilherme.petris/Documents/the-axiom/SKILL.md` (minor addition)
 **Dependencies:** Steps 1, 4
 **Model routing for executor:** Sonnet
 
@@ -504,13 +504,13 @@ The `--start-stage` call at the resumed stage's entry point naturally handles th
 
 ### Verification needed
 
-Confirm that `shaman-timing.mjs --start-stage` does NOT require the previous stage to be closed. It simply appends a new entry. This means a crash at Stage 3 followed by resume at Stage 3 creates two Stage 3 entries — one with null `ended_at` (skipped by readers) and one with fresh timing.
+Confirm that `axiom-timing.mjs --start-stage` does NOT require the previous stage to be closed. It simply appends a new entry. This means a crash at Stage 3 followed by resume at Stage 3 creates two Stage 3 entries — one with null `ended_at` (skipped by readers) and one with fresh timing.
 
 ### Acceptance criteria
 
 - [ ] Resume mode documentation in SKILL.md mentions timing preservation
 - [ ] `--start-stage` works even if a prior entry for the same stage exists with null `ended_at`
-- [ ] Readers (shaman-summary.mjs, shaman-hud.mjs) skip entries where `duration_ms` is null
+- [ ] Readers (axiom-summary.mjs, axiom-hud.mjs) skip entries where `duration_ms` is null
 - [ ] No `--init` call in the resume path
 
 ### Testing strategy
@@ -535,11 +535,11 @@ The spec defines `exit_reason` as `success | correction | escalation`, but SKILL
 **Options:**
 - (A) **Simple:** Always use `success` for `--end-stage`. The `exit_reason` refinement for `correction`/`escalation` is deferred to a follow-up. The table still shows all timing data; only the Exit column loses fidelity.
 - (B) **Inline flag:** Add a comment in the correction system section instructing the LLM to track a `had_corrections` mental flag and use it in the `--end-stage` call. Fragile — the LLM may forget.
-- (C) **State in timing file:** Have `shaman-timing.mjs` expose a `--mark-correction <N>` command that sets a flag on the stage entry. The `--end-stage` call reads this flag. Robust but adds a 9th CLI command.
+- (C) **State in timing file:** Have `axiom-timing.mjs` expose a `--mark-correction <N>` command that sets a flag on the stage entry. The `--end-stage` call reads this flag. Robust but adds a 9th CLI command.
 
 **Recommendation:** Option A for v1, Option C queued for v1.1.
 
-### Decision 2: Should `shaman-summary.mjs` print to stderr or stdout?
+### Decision 2: Should `axiom-summary.mjs` print to stderr or stdout?
 
 The spec says "prints terminal table." Stdout is natural for display, but if SKILL.md captures the output for any reason, it could be noisy.
 
@@ -566,9 +566,9 @@ The spec example table is ~65 chars wide. On narrow terminals, this could wrap. 
 ## Execution Order Summary
 
 ```
-Step 1: shaman-timing.mjs        [NEW FILE]     ~150 lines    No dependencies
-Step 2: shaman-summary.mjs       [NEW FILE]     ~180 lines    Depends on Step 1 data model
-Step 3: shaman-hud.mjs           [MODIFY]       ~40 lines     Depends on Step 2 fragment format
+Step 1: axiom-timing.mjs        [NEW FILE]     ~150 lines    No dependencies
+Step 2: axiom-summary.mjs       [NEW FILE]     ~180 lines    Depends on Step 1 data model
+Step 3: axiom-hud.mjs           [MODIFY]       ~40 lines     Depends on Step 2 fragment format
 Step 4: SKILL.md instrumentation  [MODIFY]       ~30 insertions Depends on Step 1 CLI interface
 Step 5: Cancel/fail flows         [MODIFY]       ~10 insertions Depends on Steps 1, 2
 Step 6: Resume flow verification  [MODIFY]       ~5 lines      Depends on Steps 1, 4
@@ -587,12 +587,12 @@ Steps 4-6 all modify SKILL.md — must be sequential, ideally same executor.
 
 | File | Path | Action |
 |------|------|--------|
-| `shaman-timing.mjs` | `~/.claude/hud/shaman-timing.mjs` | CREATE |
-| `shaman-summary.mjs` | `~/.claude/hud/shaman-summary.mjs` | CREATE |
-| `shaman-hud.mjs` | `~/.claude/hud/shaman-hud.mjs` | MODIFY |
-| `SKILL.md` | `/Users/guilherme.petris/Documents/the-shaman-pipe/SKILL.md` | MODIFY |
-| `model-usage-runs/` | `~/.claude/hud/model-usage-runs/` | CREATE (dir, by shaman-timing.mjs --init) |
-| `model-timing.json` | `.shaman-pipe/state/{run_id}/model-timing.json` | CREATE (per-run, by shaman-timing.mjs) |
+| `axiom-timing.mjs` | `~/.claude/hud/axiom-timing.mjs` | CREATE |
+| `axiom-summary.mjs` | `~/.claude/hud/axiom-summary.mjs` | CREATE |
+| `axiom-hud.mjs` | `~/.claude/hud/axiom-hud.mjs` | MODIFY |
+| `SKILL.md` | `/Users/guilherme.petris/Documents/the-axiom/SKILL.md` | MODIFY |
+| `model-usage-runs/` | `~/.claude/hud/model-usage-runs/` | CREATE (dir, by axiom-timing.mjs --init) |
+| `model-timing.json` | `.axiom/state/{run_id}/model-timing.json` | CREATE (per-run, by axiom-timing.mjs) |
 | Design spec | `docs/superpowers/specs/2026-03-13-model-timing-hud-design.md` | READ ONLY (reference) |
 | `skill-tracker.mjs` | `~/.claude/hud/skill-tracker.mjs` | READ ONLY (pattern reference) |
 | `quota-cache.json` | `~/.claude/quota-cache.json` | READ ONLY (by modelTimingSegment) |

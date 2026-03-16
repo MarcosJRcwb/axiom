@@ -8,16 +8,14 @@ Brief description of what this PR changes and why.
 
 ## Stage(s) Affected
 
-Which pipeline stages does this change touch?
-
-- [ ] Pre-stage (Brainstorming)
-- [ ] Stage 0 (Design Refinement)
-- [ ] Stage 1 (Environment Check)
-- [ ] Stage 2 (Planning & Contracts)
-- [ ] Stage 3 (Implementation)
-- [ ] Stage 4 (Validation)
-- [ ] Stage 5 (Review)
-- [ ] Stage 6 (Commit & PR)
+- [ ] Pre-stage (Establish the Premise)
+- [ ] Stage 0 (Refine the Premise)
+- [ ] Stage 1 (Inspect the System)
+- [ ] Stage 2 (Derive the Axioms)
+- [ ] Stage 3 (Execute the Inference)
+- [ ] Stage 4 (Verify the Proof)
+- [ ] Stage 5 (Test for Contradictions)
+- [ ] Stage 6 (Commit the Result)
 - [ ] Documentation only
 - [ ] Infrastructure / tooling
 

@@ -20,7 +20,7 @@ What other approaches did you think about? Why were they ruled out?
 
 ## Workflow Context
 
-- What kind of project are you using the pipe with? (e.g., web app, CLI tool, library)
+- What kind of project are you using Axiom with? (e.g., web app, CLI tool, library)
 - How often do you hit this limitation?
 - Does this affect a specific invocation mode? (interactive, --ticket, --spec)
 

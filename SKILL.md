@@ -1,11 +1,11 @@
 ---
-name: the-shaman-pipe
+name: axiom
 description: >
   Single-command pipeline from idea to committed code. Runs an 8-stage fully autonomous workflow:
   collaborative brainstorming design, Opus-driven design refinement, Opus planning, parallel
   Sonnet implementation against Opus-authored contracts, Haiku validation, Opus security review,
   and Haiku commit — with git worktree isolation and a self-correcting retry loop that classifies
-  failures before escalating. Use when the user says "the-shaman-pipe", "shaman pipe", "tsp",
+  failures before escalating. Use when the user says "axiom", "ax", "first-principles",
   "full pipeline", "end-to-end", or wants a feature implemented from idea to committed code
   with no manual steps.
 license: Apache-2.0
@@ -16,17 +16,17 @@ metadata:
 ---
 
 <Purpose>
-The Shaman Pipe takes a single command and autonomously produces committed code through seven sequential, gated stages. Opus owns all design, planning, and review decisions. Sonnet agents implement in parallel against Opus-authored contracts. Haiku handles mechanical validation and environment checks. Every failure routes to an adaptive correction chain with per-unit budgets before escalating to a human. Git worktree isolation enables multiple features to run simultaneously without session collision.
+Axiom takes a single command and autonomously produces committed code through seven sequential, gated stages. Opus owns all design, planning, and review decisions. Sonnet agents implement in parallel against Opus-authored contracts. Haiku handles mechanical validation and environment checks. Every failure routes to an adaptive correction chain with per-unit budgets before escalating to a human. Git worktree isolation enables multiple features to run simultaneously without session collision.
 
 ```
-/the-shaman-pipe "add stripe webhook handler"
-/the-shaman-pipe --ticket GH-142
+/axiom "add stripe webhook handler"
+/axiom --ticket GH-142
 ```
 </Purpose>
 
 <Use_When>
 - User wants a complete feature implemented end-to-end from a brief description
-- User says "the-shaman-pipe", "shaman pipe", "tsp", or "full pipeline"
+- User says "axiom", "ax", "first-principles", or "full pipeline"
 - Feature requires multiple files, coordinated design, and validation
 - User wants contract-enforced implementation with Opus oversight at every gate
 - User wants parallel feature development with worktree isolation
@@ -43,7 +43,7 @@ The Shaman Pipe takes a single command and autonomously produces committed code 
 </Do_Not_Use_When>
 
 <Why_This_Exists>
-The existing `deep-interview -> ralplan -> autopilot` pipeline chains three independent skills with manual handoffs between them. The Shaman Pipe replaces manual handoffs with gated stages, adds contract-per-unit enforcement so Sonnet agents cannot deviate from Opus's design, introduces worktree-based isolation for concurrent features, and includes a surgical correction system that classifies failures and applies the minimum intervention needed. The result is a single command that produces committed code with architectural integrity enforced at every boundary.
+The existing `deep-interview -> ralplan -> autopilot` pipeline chains three independent skills with manual handoffs between them. Axiom replaces manual handoffs with gated stages, adds contract-per-unit enforcement so Sonnet agents cannot deviate from Opus's design, introduces worktree-based isolation for concurrent features, and includes a surgical correction system that classifies failures and applies the minimum intervention needed. The result is a single command that produces committed code with architectural integrity enforced at every boundary.
 </Why_This_Exists>
 
 <Execution_Policy>
@@ -55,8 +55,8 @@ The existing `deep-interview -> ralplan -> autopilot` pipeline chains three inde
 - The only required human touchpoints are Brainstorming (collaborative design dialogue), Stage 0 (targeted refinement questions), and escalation gates when correction budgets are exhausted
 - Optional checkpoint stops between stages can be enabled via `config.json.checkpoint_mode`; when active, the pipeline pauses at each stage boundary for user review before proceeding
 - Model routing: Opus (Brainstorming, Stage 0, 2, 5), Sonnet (Stage 3), Haiku (Stages 1, 4, 6)
-- Run state is written to .shaman-pipe/state/run-state.json on every stage transition
-- Cancel at any time by creating `.shaman-pipe/CANCEL` (e.g. `touch .shaman-pipe/CANCEL`); worktree slot is released, branch archived, state cleared
+- Run state is written to .axiom/state/run-state.json on every stage transition
+- Cancel at any time by creating `.axiom/CANCEL` (e.g. `touch .axiom/CANCEL`); worktree slot is released, branch archived, state cleared
 </Execution_Policy>
 
 <Prerequisites>
@@ -67,7 +67,7 @@ gh CLI must be authenticated for branch protection checks and PR creation.
   Run: gh auth status
   If not authenticated, Stage 1 branch protection check falls back gracefully (warns, uses config).
 
-No other external dependencies. The Shaman Pipe manages its own state under .shaman-pipe/.
+No other external dependencies. Axiom manages its own state under .axiom/.
 ```
 </Prerequisites>
 
@@ -77,12 +77,12 @@ No other external dependencies. The Shaman Pipe manages its own state under .sha
 
 Parse `{{ARGUMENTS}}` to determine invocation mode. **All modes route through brainstorming first.**
 
-**Interactive mode:** `/the-shaman-pipe "feature description"`
+**Interactive mode:** `/axiom "feature description"`
 - Proceeds to Brainstorming pre-stage with the feature description as seed
 - Brainstorming explores, clarifies, designs, writes spec, review loop, user gate
 - Spec feeds into Stage 0 (condensed refinement)
 
-**Ticket mode:** `/the-shaman-pipe --ticket {id}`
+**Ticket mode:** `/axiom --ticket {id}`
 - Strip any `GH-` or `gh-` prefix from `{id}` before calling the API (e.g. `GH-142` → `142`)
 - Fetch ticket via `gh issue view {id} --json title,body,labels`
 - Set `"source": "github"`, `"ticket_id": "{id}"`
@@ -90,17 +90,17 @@ Parse `{{ARGUMENTS}}` to determine invocation mode. **All modes route through br
 - Brainstorming validates/refines the ticket requirements, writes spec, review loop, user gate
 - Spec feeds into Stage 0 (condensed refinement)
 
-**Spec mode:** `/the-shaman-pipe --spec {path}`
+**Spec mode:** `/axiom --spec {path}`
 - Read the spec document at `{path}` via `Read("{path}")`
 - Set `"source": "brainstorm_spec"`, `"spec_path": "{path}"`
 - Proceeds to Brainstorming pre-stage with the spec content as seed context
 - Brainstorming validates the existing spec, fills gaps, review loop, user gate
 - Spec feeds into Stage 0 (condensed refinement)
 
-**Resume mode:** If `.shaman-pipe/state/run-state.json` exists:
-- Read state via `Read(".shaman-pipe/state/run-state.json")`
+**Resume mode:** If `.axiom/state/run-state.json` exists:
+- Read state via `Read(".axiom/state/run-state.json")`
 - Extract `run_id` and `stage` from state
-- Read `.shaman-pipe/state/{run-id}/design.json` if it exists
+- Read `.axiom/state/{run-id}/design.json` if it exists
 - Resume from the last completed stage
 - **Timing preservation:** `model-timing.json` from the previous partial run is preserved. Do NOT call `--init` again. The resumed stage gets a fresh `--start-stage` call (gap between crash and resume is not counted). Entries without `ended_at` from the crashed stage are harmlessly skipped by readers.
 
@@ -114,14 +114,14 @@ Parse `{{ARGUMENTS}}` to determine invocation mode. **All modes route through br
 
 ## Namespace Bootstrap (run once, idempotent)
 
-Before any stage executes, ensure the `.shaman-pipe/` namespace exists. This is idempotent -- safe to run on every invocation.
+Before any stage executes, ensure the `.axiom/` namespace exists. This is idempotent -- safe to run on every invocation.
 
-**Step 1:** Check if `.shaman-pipe/` directory exists at the project root.
+**Step 1:** Check if `.axiom/` directory exists at the project root.
 
 **Step 2:** If it does not exist, create the full directory tree:
 
 ```
-Bash("mkdir -p .shaman-pipe/worktrees .shaman-pipe/state .shaman-pipe/logs")
+Bash("mkdir -p .axiom/worktrees .axiom/state .axiom/logs")
 ```
 
 **Step 3:** Write `config.json` with defaults if it does not exist:
@@ -141,7 +141,7 @@ Bash("mkdir -p .shaman-pipe/worktrees .shaman-pipe/state .shaman-pipe/logs")
 Auto-detect target branch: check if `main` exists (`git branch --list main`), fall back to `master`, fall back to current branch.
 
 ```
-Write(".shaman-pipe/config.json", configJson)
+Write(".axiom/config.json", configJson)
 ```
 
 **Step 4:** Write `pool.json` with available slots if it does not exist. Read `pool_size` from `config.json` (default 3) to determine slot count:
@@ -167,16 +167,16 @@ Example with default pool_size of 3:
 ```
 
 ```
-Write(".shaman-pipe/worktrees/pool.json", poolJson)
+Write(".axiom/worktrees/pool.json", poolJson)
 ```
 
 **Step 5:** Update `.gitignore` to exclude worktrees and state:
 
 ```
-Bash("grep -q '.shaman-pipe/worktrees/' .gitignore 2>/dev/null || printf '\n# The Shaman Pipe\n.shaman-pipe/worktrees/\n.shaman-pipe/state/\n' >> .gitignore")
+Bash("grep -q '.axiom/worktrees/' .gitignore 2>/dev/null || printf '\n# Axiom\n.axiom/worktrees/\n.axiom/state/\n' >> .gitignore")
 ```
 
-Only `.shaman-pipe/worktrees/` and `.shaman-pipe/state/` are excluded. `config.json` and `logs/` can be committed.
+Only `.axiom/worktrees/` and `.axiom/state/` are excluded. `config.json` and `logs/` can be committed.
 
 ---
 
@@ -238,7 +238,7 @@ spec_path = "docs/superpowers/specs/YYYY-MM-DD-{topic}-design.md"
 
 Update run state to transition to Stage 0:
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 0,
   "run_id": "{run-id}",
@@ -257,7 +257,7 @@ Proceed to Stage 0 in spec-seeded mode with the brainstorming output.
 
 **Model:** Opus
 **Input:** Brainstorming spec document (always available — brainstorming pre-stage guarantees it)
-**Output:** `.shaman-pipe/state/{run-id}/design.json`
+**Output:** `.axiom/state/{run-id}/design.json`
 **Gate:** Ambiguity score must be <= 20%
 
 > **Note:** Stage 0 always runs in spec-seeded mode. The brainstorming pre-stage guarantees a spec exists at `spec_path` before Stage 0 begins. The full Socratic interview (Phase A cold-start) is no longer used — brainstorming handles the exploratory design dialogue. Stage 0 performs targeted refinement: scoring the spec's clarity per dimension, asking at most 3 focused questions to fill gaps, then extracting the structured design.json for downstream stages.
@@ -265,12 +265,12 @@ Proceed to Stage 0 in spec-seeded mode with the brainstorming output.
 ### Generate Run ID
 
 ```
-run_id = "sp-" + first 8 characters of a UUID
+run_id = "ax-" + first 8 characters of a UUID
 ```
 
 Generate via:
 ```
-Bash("python3 -c \"import uuid; print('sp-' + uuid.uuid4().hex[:8])\"")
+Bash("python3 -c \"import uuid; print('ax-' + uuid.uuid4().hex[:8])\"")
 ```
 
 Generate feature slug from description: kebab-case, max 40 characters, alphanumeric and hyphens only.
@@ -278,13 +278,13 @@ Generate feature slug from description: kebab-case, max 40 characters, alphanume
 ### Create Run State Directory
 
 ```
-Bash("mkdir -p .shaman-pipe/state/{run-id}/contracts")
+Bash("mkdir -p .axiom/state/{run-id}/contracts")
 ```
 
 ### Initialize run state
 
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 0,
   "run_id": "{run-id}",
@@ -297,13 +297,13 @@ Write(".shaman-pipe/state/run-state.json", {
 ### Initialize model timing
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --init {run-id} \"{slug}\" || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 0 \"Clarity Ritual\" opus || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --init {run-id} \"{slug}\" || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 0 \"Establish the Premise\" opus || true")
 ```
 
 ### Phase A: Socratic Clarity Loop
 
-The Shaman Pipe implements Socratic questioning directly — no external skill required.
+Axiom implements Socratic questioning directly — no external skill required.
 
 #### Step 1: Detect Project Type
 
@@ -334,7 +334,7 @@ Store the result as `codebase_context` for use in question generation.
 
 #### Step 2: Initialize Interview State
 
-Write interview state to `.shaman-pipe/state/{run-id}/interview-state.json`:
+Write interview state to `.axiom/state/{run-id}/interview-state.json`:
 
 ```json
 {
@@ -462,7 +462,7 @@ Append the round to `interview-state.json`:
 }
 ```
 
-Write updated state: `Write(".shaman-pipe/state/{run-id}/interview-state.json", updatedState)`
+Write updated state: `Write(".axiom/state/{run-id}/interview-state.json", updatedState)`
 
 **4f. Check soft limits.**
 
@@ -482,7 +482,7 @@ Options: `["Yes, proceed to approach design", "Ask 2-3 more questions", "Cancel"
 
 #### Step 5: Crystallize Interview Spec
 
-When ambiguity ≤ 20% (or early exit accepted), use Opus to generate the spec and write to `.shaman-pipe/state/{run-id}/interview-spec.md`:
+When ambiguity ≤ 20% (or early exit accepted), use Opus to generate the spec and write to `.axiom/state/{run-id}/interview-spec.md`:
 
 ```markdown
 # Interview Spec: {feature-slug}
@@ -518,7 +518,7 @@ When ambiguity ≤ 20% (or early exit accepted), use Opus to generate the spec a
 {greenfield: technology constraints}
 ```
 
-Write: `Write(".shaman-pipe/state/{run-id}/interview-spec.md", specContent)`
+Write: `Write(".axiom/state/{run-id}/interview-spec.md", specContent)`
 
 #### Step 6: Translation Layer
 
@@ -552,7 +552,7 @@ Extract fields from the interview spec and map to `design.json` fields:
 ```
 
 ```
-Write(".shaman-pipe/state/{run-id}/design.json", partialDesignJson)
+Write(".axiom/state/{run-id}/design.json", partialDesignJson)
 ```
 
 On resume: if `design.json` exists but `chosen_approach` is `null`, skip Phase A and re-enter Phase B to re-present approaches to the user.
@@ -561,7 +561,7 @@ On resume: if `design.json` exists but `chosen_approach` is `null`, skip Phase A
 
 Update run state:
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 0,
   "run_id": "{run-id}",
@@ -603,7 +603,7 @@ Which approach should I implement?
 
 Options: `["Approach 1: {name}", "Approach 2: {name}", "Approach 3: {name}"]`
 
-**Step 2: First-run config questions (only if `.shaman-pipe/config.json` still has defaults).**
+**Step 2: First-run config questions (only if `.axiom/config.json` still has defaults).**
 
 If this is the first run (config has not been user-confirmed), ask three questions:
 
@@ -626,15 +626,15 @@ Would you like checkpoint stops between stages?
 With checkpoints ON, the pipeline pauses after each stage and shows you what was built
 before asking whether to proceed. Useful if you want to review the plan, contracts, or
 implementation before they become irreversible. You can still cancel at any time via
-`touch .shaman-pipe/CANCEL` regardless of this setting.
+`touch .axiom/CANCEL` regardless of this setting.
 ```
 Options: `["No — run fully autonomous (recommended)", "Yes — pause between each stage for review"]`
 
-Persist answers to `.shaman-pipe/config.json`:
+Persist answers to `.axiom/config.json`:
 ```
-Read(".shaman-pipe/config.json")
-Edit(".shaman-pipe/config.json", old_delivery_mode, new_delivery_mode)
-Edit(".shaman-pipe/config.json", "\"checkpoint_mode\": false", "\"checkpoint_mode\": {true|false per answer}")
+Read(".axiom/config.json")
+Edit(".axiom/config.json", old_delivery_mode, new_delivery_mode)
+Edit(".axiom/config.json", "\"checkpoint_mode\": false", "\"checkpoint_mode\": {true|false per answer}")
 ```
 
 ### Write design.json
@@ -643,7 +643,7 @@ After Phase A translation and Phase B selection, write the complete `design.json
 
 ```json
 {
-  "run_id": "sp-a3f2c1d9",
+  "run_id": "ax-a3f2c1d9",
   "feature_slug": "stripe-webhook-handler",
   "ambiguity_score": 0.14,
   "goals": ["validate stripe signature", "persist webhook event", "return 200"],
@@ -659,7 +659,7 @@ After Phase A translation and Phase B selection, write the complete `design.json
 ```
 
 ```
-Write(".shaman-pipe/state/{run-id}/design.json", designJson)
+Write(".axiom/state/{run-id}/design.json", designJson)
 ```
 
 ---
@@ -706,18 +706,18 @@ Set `"ambiguity_score"` to the final post-refinement value (not the spec's initi
 **Output:** Claimed worktree slot with feature branch
 **Gate:** All 7 checks must pass (warnings allowed, errors block)
 
-Check for cancel sentinel: if `.shaman-pipe/CANCEL` exists, enter cancellation flow (see Cancellation section).
+Check for cancel sentinel: if `.axiom/CANCEL` exists, enter cancellation flow (see Cancellation section).
 If `config.checkpoint_mode` is `true`, run the Stage 0→1 checkpoint (see Checkpoint Gate section).
 
 End Stage 0 timing, start Stage 1:
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 0 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 1 \"Environment Reading\" haiku || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 0 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 1 \"Inspect the System\" haiku || true")
 ```
 
 Update run state:
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 1,
   "run_id": "{run-id}",
@@ -745,10 +745,10 @@ Bash("test -d .git && echo 'OK' || echo 'NO_GIT'")
 
 ### Check 2: Worktree Pool Bootstrap
 
-Verify `.shaman-pipe/` namespace exists. If not, run the Namespace Bootstrap section above. If `pool.json` exists, verify slot integrity:
+Verify `.axiom/` namespace exists. If not, run the Namespace Bootstrap section above. If `pool.json` exists, verify slot integrity:
 
 ```
-Read(".shaman-pipe/worktrees/pool.json")
+Read(".axiom/worktrees/pool.json")
 ```
 
 Validate: all slots have required fields (`id`, `status`, `run_id`, `branch`, `claimed_at`, `last_heartbeat`). If corrupted, regenerate with defaults.
@@ -774,19 +774,19 @@ Bash("git status --porcelain")
 ```
 
 - If output is non-empty: **ERROR**. Stop pipeline.
-  > "Uncommitted changes detected. Commit or stash changes before running the-shaman-pipe."
+  > "Uncommitted changes detected. Commit or stash changes before running the-axiom-pipe."
 
 ### Check 5: Conflict Scan
 
 Read active worktrees from `pool.json`. For each claimed slot, compare its `design.json` scope against the current run's scope:
 
 ```
-Read(".shaman-pipe/worktrees/pool.json")
+Read(".axiom/worktrees/pool.json")
 ```
 
 For each claimed slot with a `run_id`:
 ```
-Read(".shaman-pipe/state/{other-run-id}/design.json")
+Read(".axiom/state/{other-run-id}/design.json")
 ```
 
 Compare `scope[]` arrays for directory-level overlap. If overlap detected: **WARN** (do not block).
@@ -811,7 +811,7 @@ If significant overlap detected: **WARN** (do not block).
 
 Step 1: Read current pool state:
 ```
-Read(".shaman-pipe/worktrees/pool.json")
+Read(".axiom/worktrees/pool.json")
 ```
 
 Step 2: Find first slot with `status: "available"`.
@@ -833,7 +833,7 @@ Then retry from Step 1. Do not fail.
 
 Step 5: Atomic claim via temp file + rename:
 ```
-Bash("cat > .shaman-pipe/worktrees/pool.{pid}.tmp << 'POOL_EOF'\n{updated pool.json with slot claimed}\nPOOL_EOF\nmv .shaman-pipe/worktrees/pool.{pid}.tmp .shaman-pipe/worktrees/pool.json")
+Bash("cat > .axiom/worktrees/pool.{pid}.tmp << 'POOL_EOF'\n{updated pool.json with slot claimed}\nPOOL_EOF\nmv .axiom/worktrees/pool.{pid}.tmp .axiom/worktrees/pool.json")
 ```
 
 The claimed slot should contain:
@@ -841,8 +841,8 @@ The claimed slot should contain:
 {
   "id": "feature-{N}",
   "status": "claimed",
-  "run_id": "sp-a3f2c1d9",
-  "branch": "feature/sp-a3f2c1d9-stripe-webhook-handler",
+  "run_id": "ax-a3f2c1d9",
+  "branch": "feature/ax-a3f2c1d9-stripe-webhook-handler",
   "claimed_at": "2026-03-13T10:00:00Z",
   "last_heartbeat": "2026-03-13T10:00:00Z"
 }
@@ -853,7 +853,7 @@ The claimed slot should contain:
 After all checks pass:
 
 ```
-Bash("git worktree add .shaman-pipe/worktrees/{slot-id} -b feature/sp-{run-id}-{feature-slug}")
+Bash("git worktree add .axiom/worktrees/{slot-id} -b feature/ax-{run-id}-{feature-slug}")
 ```
 
 This creates an isolated working directory with its own feature branch.
@@ -867,18 +867,18 @@ This creates an isolated working directory with its own feature branch.
 **Output:** `feature-plan.json` + `contracts/{unit-id}.json` for each unit
 **Gate:** All contracts pass independent Critic review
 
-Check for cancel sentinel: if `.shaman-pipe/CANCEL` exists, enter cancellation flow (see Cancellation section).
+Check for cancel sentinel: if `.axiom/CANCEL` exists, enter cancellation flow (see Cancellation section).
 If `config.checkpoint_mode` is `true`, run the Stage 1→2 checkpoint (see Checkpoint Gate section).
 
 End Stage 1 timing, start Stage 2:
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 1 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 2 \"Contract Ceremony\" opus || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 1 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 2 \"Derive the Axioms\" opus || true")
 ```
 
 Update run state:
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 2,
   "run_id": "{run-id}",
@@ -893,7 +893,7 @@ Before generating any contracts, Opus evaluates `design.json` for soundness:
 
 Read the design:
 ```
-Read(".shaman-pipe/state/{run-id}/design.json")
+Read(".axiom/state/{run-id}/design.json")
 ```
 
 Explore the codebase within the declared scope:
@@ -926,7 +926,7 @@ Opus reads `design.json` and the full codebase context within scope, then produc
 
 ```json
 {
-  "run_id": "sp-a3f2c1d9",
+  "run_id": "ax-a3f2c1d9",
   "units": [
     {
       "unit_id": "unit-event-schema",
@@ -952,7 +952,7 @@ Opus reads `design.json` and the full codebase context within scope, then produc
 - `parallelism` should not exceed the number of independent units (units with no unresolved dependencies)
 
 ```
-Write(".shaman-pipe/state/{run-id}/feature-plan.json", featurePlanJson)
+Write(".axiom/state/{run-id}/feature-plan.json", featurePlanJson)
 ```
 
 ### Generate Contract Set
@@ -986,7 +986,7 @@ One contract per unit. Each contract is Opus's design decision -- not a transcri
 
 Write each contract:
 ```
-Write(".shaman-pipe/state/{run-id}/contracts/{unit-id}.json", contractJson)
+Write(".axiom/state/{run-id}/contracts/{unit-id}.json", contractJson)
 ```
 
 ### Opus's Explicit Powers in Stage 2
@@ -1043,18 +1043,18 @@ Stage 3 does NOT begin until all contracts pass the Critic.
 **Output:** Implemented code on sub-branches, merged into feature branch
 **Gate:** All units pass inline contract gate + merge protocol completes
 
-Check for cancel sentinel: if `.shaman-pipe/CANCEL` exists, enter cancellation flow (see Cancellation section).
+Check for cancel sentinel: if `.axiom/CANCEL` exists, enter cancellation flow (see Cancellation section).
 If `config.checkpoint_mode` is `true`, run the Stage 2→3 checkpoint (see Checkpoint Gate section).
 
 End Stage 2 timing, start Stage 3:
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 2 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 3 \"The Summoning\" sonnet || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 2 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 3 \"Execute the Inference\" sonnet || true")
 ```
 
 Update run state:
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 3,
   "run_id": "{run-id}",
@@ -1067,7 +1067,7 @@ Write(".shaman-pipe/state/run-state.json", {
 
 Initialize agent progress (visible in HUD statusline):
 ```
-Write(".shaman-pipe/state/{run-id}/agent-status.json", {
+Write(".axiom/state/{run-id}/agent-status.json", {
   "phase": "implementing",
   "total": {number of units from feature-plan.json},
   "parallelism": {parallelism from feature-plan.json},
@@ -1080,19 +1080,19 @@ Write(".shaman-pipe/state/{run-id}/agent-status.json", {
 ```
 
 Report to user:
-> "Stage 3: The Summoning -- {total} agents, parallelism {P}"
+> "Stage 3: Execute the Inference -- {total} agents, parallelism {P}"
 
 ### Branch Topology
 
 ```
 main
- +-- feature/sp-{run-id}-{slug}                         <-- main feature branch
-      (lives in .shaman-pipe/worktrees/{slot-id}/)
+ +-- feature/ax-{run-id}-{slug}                         <-- main feature branch
+      (lives in .axiom/worktrees/{slot-id}/)
       |
       +-- feature/{run-id}/unit-{unit-id-1}              <-- agent sub-branch
-          (.shaman-pipe/worktrees/{slot-id}/agents/{unit-id-1}/)
+          (.axiom/worktrees/{slot-id}/agents/{unit-id-1}/)
       +-- feature/{run-id}/unit-{unit-id-2}              <-- agent sub-branch
-          (.shaman-pipe/worktrees/{slot-id}/agents/{unit-id-2}/)
+          (.axiom/worktrees/{slot-id}/agents/{unit-id-2}/)
 ```
 
 **IMPORTANT:** Git does not allow multiple branches checked out simultaneously in a single worktree folder. Parallel agents MUST each have their own worktree path. Each agent sub-branch is created via `git worktree add` into a dedicated subfolder, not `git checkout -b` in the shared slot folder. After merge, agent sub-worktrees are removed.
@@ -1105,7 +1105,7 @@ For each unit in `feature-plan.json`, spawn a Sonnet agent via TaskCreate.
 
 Before spawning each agent, record timing:
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-agent 3 {unit-id} sonnet || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-agent 3 {unit-id} sonnet || true")
 ```
 
 ```
@@ -1116,7 +1116,7 @@ TaskCreate(
   context={
     "contract": {contract JSON},
     "codebase_files": {content of files listed in contract.files + dependency contract files},
-    "worktree_path": ".shaman-pipe/worktrees/{slot-id}",
+    "worktree_path": ".axiom/worktrees/{slot-id}",
     "run_id": "{run-id}",
     "unit_id": "{unit-id}"
   }
@@ -1126,7 +1126,7 @@ TaskCreate(
 **Before spawning agents, create sub-worktrees for each unit:**
 
 ```
-Bash("git worktree add .shaman-pipe/worktrees/{slot-id}/agents/{unit-id} -b feature/{run-id}/unit-{unit-id} feature/sp-{run-id}-{slug}")
+Bash("git worktree add .axiom/worktrees/{slot-id}/agents/{unit-id} -b feature/{run-id}/unit-{unit-id} feature/ax-{run-id}-{slug}")
 ```
 
 Each agent gets a fully isolated working directory. The sub-branch is created off the feature branch HEAD at Stage 3 start.
@@ -1134,14 +1134,14 @@ Each agent gets a fully isolated working directory. The sub-branch is created of
 **Agent instructions (injected into each TaskCreate):**
 
 ```
-You are implementing unit "{unit-id}" for the-shaman-pipe run "{run-id}".
+You are implementing unit "{unit-id}" for the-axiom-pipe run "{run-id}".
 
 Your contract:
 {contract JSON}
 
 Instructions:
 1. Your isolated worktree is at: {agent_worktree_path}
-   (.shaman-pipe/worktrees/{slot-id}/agents/{unit-id}/)
+   (.axiom/worktrees/{slot-id}/agents/{unit-id}/)
 2. All your work happens in this directory -- do NOT navigate outside it
 3. Implement the files listed in your contract
 4. Your implementation MUST match:
@@ -1183,13 +1183,13 @@ Verify declared side effects are present (e.g., DB operations, API calls).
 
 **Step 4: Restricted files check**
 ```
-Bash("cd .shaman-pipe/worktrees/{slot-id}/agents/{unit-id} && git diff HEAD --name-only")
+Bash("cd .axiom/worktrees/{slot-id}/agents/{unit-id} && git diff HEAD --name-only")
 ```
 Verify no file in `contract.restricted_from` appears in the diff.
 
 If all checks pass, record agent timing completion and update status:
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-agent 3 {unit-id} || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-agent 3 {unit-id} || true")
 ```
 Update `agent-status.json`: set agent {unit-id} status to `"completed"` and write the full file.
 Report: > "Agent {unit-id} completed -- contract gate passed"
@@ -1201,11 +1201,11 @@ If any check fails: update agent status to `"correcting"` in `agent-status.json`
 Update the pool slot heartbeat every 5 minutes during **all stages that hold a slot (Stages 1–6)**. Update at each stage transition and periodically during long-running stages (Stage 3 implementation, Stage 4 validation, Stage 5 review).
 
 ```
-Read(".shaman-pipe/worktrees/pool.json")
+Read(".axiom/worktrees/pool.json")
 ```
 Update the claimed slot's `last_heartbeat` to current ISO timestamp.
 ```
-Write(".shaman-pipe/worktrees/pool.json", updatedPoolJson) -- via atomic temp+rename
+Write(".axiom/worktrees/pool.json", updatedPoolJson) -- via atomic temp+rename
 ```
 
 A slot with no heartbeat update for 10 minutes is considered stale and may be reclaimed by another invocation.
@@ -1216,7 +1216,7 @@ Once ALL agents report done and pass their contract gates, a dedicated merge seq
 
 Update agent status for merge phase:
 ```
-Read(".shaman-pipe/state/{run-id}/agent-status.json")
+Read(".axiom/state/{run-id}/agent-status.json")
 ```
 Set `"phase": "merging"`, `"merge_progress": 0`. Write back.
 Report: > "All {N} agents completed. Starting merge protocol."
@@ -1227,7 +1227,7 @@ After each successful unit merge, increment `merge_progress` in `agent-status.js
 
 **Step 1: Merge sub-branch into feature branch**
 ```
-Bash("cd {worktree_path} && git checkout feature/sp-{run-id}-{slug} && git merge feature/{run-id}/unit-{unit-id} --no-ff -m 'merge: unit-{unit-id} into feature branch'")
+Bash("cd {worktree_path} && git checkout feature/ax-{run-id}-{slug} && git merge feature/{run-id}/unit-{unit-id} --no-ff -m 'merge: unit-{unit-id} into feature branch'")
 ```
 
 **Step 2: Re-run contract gate on merged result**
@@ -1286,18 +1286,18 @@ After all units are merged, the feature branch contains the complete implementat
 **Output:** Validation report (pass/fail per check)
 **Gate:** All validation checks pass (failures enter correction chain)
 
-Check for cancel sentinel: if `.shaman-pipe/CANCEL` exists, enter cancellation flow (see Cancellation section).
+Check for cancel sentinel: if `.axiom/CANCEL` exists, enter cancellation flow (see Cancellation section).
 If `config.checkpoint_mode` is `true`, run the Stage 3→4 checkpoint (see Checkpoint Gate section).
 
 End Stage 3 timing, start Stage 4:
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 3 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 4 \"Validation Rite\" haiku || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 3 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 4 \"Verify the Proof\" haiku || true")
 ```
 
 Update run state:
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 4,
   "run_id": "{run-id}",
@@ -1346,7 +1346,7 @@ If no tests found, spawn a Sonnet agent to generate a baseline test suite coveri
 TaskCreate(
   subagent_type="general-purpose",
   model="sonnet",
-  description="Generate baseline test suite for the-shaman-pipe contracts",
+  description="Generate baseline test suite for the-axiom-pipe contracts",
   context={
     "contracts": {all contract JSONs},
     "design": {design.json},
@@ -1424,7 +1424,7 @@ Produce a structured validation report:
 
 Persist the report for Stage 5 to reference on resume:
 ```
-Write(".shaman-pipe/state/{run-id}/validation-report.json", validationReport)
+Write(".axiom/state/{run-id}/validation-report.json", validationReport)
 ```
 
 Any failure enters the Adaptive Correction System. Success gates Stage 5.
@@ -1438,18 +1438,18 @@ Any failure enters the Adaptive Correction System. Success gates Stage 5.
 **Output:** Verdict (APPROVE, FIX_MINOR, RE-PLAN, REJECT)
 **Gate:** Verdict must be APPROVE to proceed to Stage 6
 
-Check for cancel sentinel: if `.shaman-pipe/CANCEL` exists, enter cancellation flow (see Cancellation section).
+Check for cancel sentinel: if `.axiom/CANCEL` exists, enter cancellation flow (see Cancellation section).
 If `config.checkpoint_mode` is `true`, run the Stage 4→5 checkpoint (see Checkpoint Gate section).
 
 End Stage 4 timing, start Stage 5:
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 4 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 5 \"Final Judgment\" opus || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 4 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 5 \"Test for Contradictions\" opus || true")
 ```
 
 Update run state:
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 5,
   "run_id": "{run-id}",
@@ -1521,7 +1521,7 @@ Opus rewrites ONLY the affected contracts. Stage 3 re-runs for those units ONLY 
 
 Action:
 1. Opus identifies affected unit IDs
-2. Opus rewrites their contracts in `.shaman-pipe/state/{run-id}/contracts/{unit-id}.json`
+2. Opus rewrites their contracts in `.axiom/state/{run-id}/contracts/{unit-id}.json`
 3. New sub-branches are created for affected units: `feature/{run-id}/unit-{unit-id}-v2`
 4. Sonnet agents re-implement only those units
 5. Merge protocol replays the full merge order but skips units that are already cleanly merged (detected via `git merge-base --is-ancestor`)
@@ -1530,7 +1530,7 @@ Action:
 **`REJECT`** -- Unacceptable security risk or feature would cause architectural harm.
 
 Action:
-1. Write structured rejection rationale to `.shaman-pipe/state/{run-id}/rejection.json`:
+1. Write structured rejection rationale to `.axiom/state/{run-id}/rejection.json`:
    ```json
    {
      "verdict": "REJECT",
@@ -1543,13 +1543,13 @@ Action:
 3. Release the pool slot
 4. Record timing and print summary:
    ```
-   Bash("node ~/.claude/hud/shaman-timing.mjs --fail || true")
-   Bash("node ~/.claude/hud/shaman-summary.mjs --run-id {run-id} || true")
+   Bash("node ~/.claude/hud/axiom-timing.mjs --fail || true")
+   Bash("node ~/.claude/hud/axiom-summary.mjs --run-id {run-id} || true")
    ```
-5. Clear run state: `Bash("rm -f .shaman-pipe/state/run-state.json")`
+5. Clear run state: `Bash("rm -f .axiom/state/run-state.json")`
 6. Pipeline terminates. Human intervention required.
 
-> "Pipeline REJECTED at Stage 5 review. Reason: {reason}. Branch preserved at feature/sp-{run-id}-{slug} for inspection. See .shaman-pipe/state/{run-id}/rejection.json for details."
+> "Pipeline REJECTED at Stage 5 review. Reason: {reason}. Branch preserved at feature/ax-{run-id}-{slug} for inspection. See .axiom/state/{run-id}/rejection.json for details."
 
 ---
 
@@ -1560,18 +1560,18 @@ Action:
 **Output:** PR or merged commit
 **Gate:** Successful PR creation or merge
 
-Check for cancel sentinel: if `.shaman-pipe/CANCEL` exists, enter cancellation flow (see Cancellation section).
+Check for cancel sentinel: if `.axiom/CANCEL` exists, enter cancellation flow (see Cancellation section).
 If `config.checkpoint_mode` is `true`, run the Stage 5→6 checkpoint (see Checkpoint Gate section).
 
 End Stage 5 timing, start Stage 6:
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 5 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --start-stage 6 \"The Sealing\" haiku || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 5 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 6 \"Commit the Result\" haiku || true")
 ```
 
 Update run state:
 ```
-Write(".shaman-pipe/state/run-state.json", {
+Write(".axiom/state/run-state.json", {
   "active": true,
   "stage": 6,
   "run_id": "{run-id}",
@@ -1583,7 +1583,7 @@ Write(".shaman-pipe/state/run-state.json", {
 ### Read Config
 
 ```
-Read(".shaman-pipe/config.json")
+Read(".axiom/config.json")
 ```
 
 Determine delivery mode: `"pr"` or `"merge"`.
@@ -1595,7 +1595,7 @@ Build the commit message from `design.json`:
 ```
 feat({scope}): {feature_slug as human-readable description}
 
-Implements contract set sp-{run-id}. {Closes #{ticket_id}. | ""}
+Implements contract set ax-{run-id}. {Closes #{ticket_id}. | ""}
 
 Contracts: {comma-separated unit-id list from feature-plan.json}
 Approach: {chosen_approach from design.json}
@@ -1609,11 +1609,11 @@ Where `{scope}` is derived from the primary scope directory in `design.json` (e.
 ### PR Mode
 
 ```
-Bash("cd {worktree_path} && git push -u origin feature/sp-{run-id}-{slug}")
+Bash("cd {worktree_path} && git push -u origin feature/ax-{run-id}-{slug}")
 ```
 
 ```
-Bash("cd {worktree_path} && gh pr create --title 'feat({scope}): {description}' --body \"$(cat <<'PR_EOF'\n## Summary\n\nImplements contract set sp-{run-id}.{ticket_close_line}\n\n## Contracts\n{unit list with descriptions}\n\n## Approach\n{chosen_approach}\n\nAmbiguity score at design: {ambiguity_score * 100}%\n\n## Acceptance Criteria\n{criteria list with pass/fail from Stage 4}\n\nCo-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>\nPR_EOF\n)\" --base {target_branch}")
+Bash("cd {worktree_path} && gh pr create --title 'feat({scope}): {description}' --body \"$(cat <<'PR_EOF'\n## Summary\n\nImplements contract set ax-{run-id}.{ticket_close_line}\n\n## Contracts\n{unit list with descriptions}\n\n## Approach\n{chosen_approach}\n\nAmbiguity score at design: {ambiguity_score * 100}%\n\n## Acceptance Criteria\n{criteria list with pass/fail from Stage 4}\n\nCo-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>\nPR_EOF\n)\" --base {target_branch}")
 ```
 
 If `config.json.auto_merge_on_ci_pass` is true:
@@ -1624,25 +1624,25 @@ Bash("gh pr merge --auto --squash")
 ### Direct Merge Mode
 
 ```
-Bash("git checkout {target_branch} && git merge feature/sp-{run-id}-{slug} --no-ff -m \"$(cat <<'MSG_EOF'\nfeat({scope}): {description}\n\nImplements contract set sp-{run-id}.{ticket_close_line}\n\nContracts: {unit-id list}\nApproach: {chosen_approach}\nAmbiguity score at design: {ambiguity_score * 100}%\n\nCo-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>\nMSG_EOF\n)\"")
+Bash("git checkout {target_branch} && git merge feature/ax-{run-id}-{slug} --no-ff -m \"$(cat <<'MSG_EOF'\nfeat({scope}): {description}\n\nImplements contract set ax-{run-id}.{ticket_close_line}\n\nContracts: {unit-id list}\nApproach: {chosen_approach}\nAmbiguity score at design: {ambiguity_score * 100}%\n\nCo-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>\nMSG_EOF\n)\"")
 ```
 
 ### Cleanup
 
 **Step 1: Remove agent sub-worktrees** (must happen before branch deletion)
 ```
-Bash("git worktree list --porcelain | grep '.shaman-pipe/worktrees/{slot-id}/agents' | awk '/worktree/{print $2}' | xargs -r -I{} git worktree remove {} --force")
+Bash("git worktree list --porcelain | grep '.axiom/worktrees/{slot-id}/agents' | awk '/worktree/{print $2}' | xargs -r -I{} git worktree remove {} --force")
 ```
 
 **Step 2: Remove feature worktree** (must happen before branch deletion — worktree references the branch)
 ```
-Bash("git worktree remove .shaman-pipe/worktrees/{slot-id} --force")
+Bash("git worktree remove .axiom/worktrees/{slot-id} --force")
 ```
 
 **Step 3: Archive feature branch and sub-branches** (only after worktrees removed)
 ```
 Bash("git branch --list 'feature/{run-id}/*' | xargs -r git branch -D")
-Bash("git branch -D feature/sp-{run-id}-{slug} 2>/dev/null; git push origin --delete feature/sp-{run-id}-{slug} 2>/dev/null || true")
+Bash("git branch -D feature/ax-{run-id}-{slug} 2>/dev/null; git push origin --delete feature/ax-{run-id}-{slug} 2>/dev/null || true")
 ```
 
 **Step 4: Release pool slot**
@@ -1661,7 +1661,7 @@ Read pool.json, update the claimed slot:
 
 Write via atomic temp+rename:
 ```
-Bash("cat > .shaman-pipe/worktrees/pool.{pid}.tmp << 'POOL_EOF'\n{updated pool.json}\nPOOL_EOF\nmv .shaman-pipe/worktrees/pool.{pid}.tmp .shaman-pipe/worktrees/pool.json")
+Bash("cat > .axiom/worktrees/pool.{pid}.tmp << 'POOL_EOF'\n{updated pool.json}\nPOOL_EOF\nmv .axiom/worktrees/pool.{pid}.tmp .axiom/worktrees/pool.json")
 ```
 
 **Step 4: Archive run state**
@@ -1669,12 +1669,12 @@ Bash("cat > .shaman-pipe/worktrees/pool.{pid}.tmp << 'POOL_EOF'\n{updated pool.j
 Compile the run log:
 ```json
 {
-  "run_id": "sp-a3f2c1d9",
+  "run_id": "ax-a3f2c1d9",
   "feature_slug": "stripe-webhook-handler",
   "started_at": "2026-03-13T10:00:00Z",
   "completed_at": "2026-03-13T10:45:00Z",
   "stages_completed": [0, 1, 2, 3, 4, 5, 6],
-  "delivery": { "mode": "pr", "pr_url": "https://github.com/...", "branch": "feature/sp-a3f2c1d9-stripe-webhook-handler" },
+  "delivery": { "mode": "pr", "pr_url": "https://github.com/...", "branch": "feature/ax-a3f2c1d9-stripe-webhook-handler" },
   "units": ["unit-event-schema", "unit-webhook-handler"],
   "corrections": { "total": 0, "by_type": {} },
   "ambiguity_score": 0.14,
@@ -1683,15 +1683,15 @@ Compile the run log:
 ```
 
 ```
-Write(".shaman-pipe/logs/{run-id}.json", runLogJson)
+Write(".axiom/logs/{run-id}.json", runLogJson)
 ```
 
 **Step 5: Record timing and print summary**
 
 ```
-Bash("node ~/.claude/hud/shaman-timing.mjs --end-stage 6 success || true")
-Bash("node ~/.claude/hud/shaman-timing.mjs --complete || true")
-Bash("node ~/.claude/hud/shaman-summary.mjs --run-id {run-id} || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --end-stage 6 success || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --complete || true")
+Bash("node ~/.claude/hud/axiom-summary.mjs --run-id {run-id} || true")
 ```
 
 **Step 6: Print pipeline completion report**
@@ -1700,7 +1700,7 @@ Read the run log, agent status, and model timing data. Print a structured comple
 
 ```
 ═══════════════════════════════════════════════════
-  The Shaman Pipe · Complete
+  Axiom · Complete
 ═══════════════════════════════════════════════════
 
   Feature:      {feature_slug}
@@ -1713,18 +1713,18 @@ Read the run log, agent status, and model timing data. Print a structured comple
   Corrections:  {total corrections} ({by_type breakdown if any})
   Review:       {APPROVE | CONDITIONAL | REJECT}
 
-  Model usage shown in the timing table above (from shaman-summary.mjs).
-  Run archived to .shaman-pipe/logs/{run-id}.json
+  Model usage shown in the timing table above (from axiom-summary.mjs).
+  Run archived to .axiom/logs/{run-id}.json
 ═══════════════════════════════════════════════════
 ```
 
-Read `.shaman-pipe/state/{run-id}/agent-status.json` for the agent details. Include each agent's unit-id, status, and whether corrections were needed. This gives the user a complete picture of what happened during the pipeline.
+Read `.axiom/state/{run-id}/agent-status.json` for the agent details. Include each agent's unit-id, status, and whether corrections were needed. This gives the user a complete picture of what happened during the pipeline.
 
 **Step 7: Clear run state**
 
 ```
-Bash("rm -f .shaman-pipe/state/run-state.json")
-Bash("rm -f .shaman-pipe/state/{run-id}/agent-status.json")
+Bash("rm -f .axiom/state/run-state.json")
+Bash("rm -f .axiom/state/{run-id}/agent-status.json")
 ```
 
 ---
@@ -1846,7 +1846,7 @@ Step 1: Opus reads original contract + failure + implementation
 
 **Global ceiling:** `3 x number_of_units` total correction attempts across all units and types.
 
-Track budgets in `.shaman-pipe/state/{run-id}/corrections.json`:
+Track budgets in `.axiom/state/{run-id}/corrections.json`:
 ```json
 {
   "units": {
@@ -1869,7 +1869,7 @@ When a per-unit budget or the global ceiling is exhausted, produce a structured 
 ```json
 {
   "escalation": true,
-  "run_id": "sp-a3f2c1d9",
+  "run_id": "ax-a3f2c1d9",
   "unit_id": "unit-webhook-handler",
   "stage": 4,
   "failure_type": "LOGIC",
@@ -1888,19 +1888,19 @@ When a per-unit budget or the global ceiling is exhausted, produce a structured 
       "result": "DTO mapping added but type mismatch on status field"
     }
   ],
-  "branch_preserved": "feature/sp-a3f2c1d9-stripe-webhook-handler",
+  "branch_preserved": "feature/ax-a3f2c1d9-stripe-webhook-handler",
   "recommendation": "Manual review of src/payments/webhook.ts:42 - the WebhookResponse type definition may need updating to match the actual DB schema"
 }
 ```
 
 Write to run state:
 ```
-Write(".shaman-pipe/state/{run-id}/escalation.json", escalationJson)
+Write(".axiom/state/{run-id}/escalation.json", escalationJson)
 ```
 
 Pipeline halts. Branch is preserved for manual inspection. Pool slot remains claimed (manual release required after resolution).
 
-> "Correction budget exhausted for unit {unit-id} ({failure_type}). {attempts_made} attempts made. Branch preserved at feature/sp-{run-id}-{slug}. See .shaman-pipe/state/{run-id}/escalation.json for full history."
+> "Correction budget exhausted for unit {unit-id} ({failure_type}). {attempts_made} attempts made. Branch preserved at feature/ax-{run-id}-{slug}. See .axiom/state/{run-id}/escalation.json for full history."
 
 ### Correction Context (injected into every retry)
 
@@ -1932,8 +1932,8 @@ Every correction attempt receives structured context, not raw error output:
     {
       "id": "feature-1",
       "status": "claimed",
-      "run_id": "sp-a3f2c1d9",
-      "branch": "feature/sp-a3f2c1d9-stripe-webhook-handler",
+      "run_id": "ax-a3f2c1d9",
+      "branch": "feature/ax-a3f2c1d9-stripe-webhook-handler",
       "claimed_at": "2026-03-13T10:00:00Z",
       "last_heartbeat": "2026-03-13T10:42:00Z"
     },
@@ -1960,13 +1960,13 @@ Every correction attempt receives structured context, not raw error output:
 
 ### Atomic Claim Protocol
 
-Race conditions can occur when two `/the-shaman-pipe` invocations run simultaneously. The atomic claim protocol prevents double-claiming:
+Race conditions can occur when two `/axiom` invocations run simultaneously. The atomic claim protocol prevents double-claiming:
 
 ```
 Step 1: Read pool.json
 Step 2: Find first available slot
 Step 3: Write updated pool (with slot claimed) to temp file:
-          .shaman-pipe/worktrees/pool.{pid}.tmp
+          .axiom/worktrees/pool.{pid}.tmp
         where {pid} is the current process ID
 Step 4: Atomic rename: mv pool.{pid}.tmp pool.json
 Step 5: Re-read pool.json to verify OUR run_id is in the claimed slot
@@ -1981,7 +1981,7 @@ The rename operation is atomic on POSIX filesystems -- either it fully replaces 
 Active runs update `last_heartbeat` every 5 minutes during all stages that hold a slot (Stages 1-6):
 
 ```
-Read(".shaman-pipe/worktrees/pool.json")
+Read(".axiom/worktrees/pool.json")
 -- Update claimed slot's last_heartbeat to current ISO timestamp
 Write via atomic temp+rename
 ```
@@ -2005,7 +2005,7 @@ Step 5: Check for available slots (claim if found)
 Step 6: If still no slot, repeat from Step 2
 ```
 
-No hard timeout on queuing. The pipeline waits indefinitely for a slot. The user can create `.shaman-pipe/CANCEL` to exit the queue.
+No hard timeout on queuing. The pipeline waits indefinitely for a slot. The user can create `.axiom/CANCEL` to exit the queue.
 
 </Pool_Management>
 
@@ -2042,7 +2042,7 @@ Present via `AskUserQuestion`:
 ```
 Environment ready.
 
-Branch:         feature/sp-{run-id}-{slug}
+Branch:         feature/ax-{run-id}-{slug}
 Worktree slot:  {slot-id}
 Checks passed:  7/7
 {Any warnings, or "No warnings"}
@@ -2125,14 +2125,14 @@ Options: `["Proceed to Stage 6: Commit", "Pause — resume later", "Cancel pipel
 
 **"Proceed to Stage N"** — Continue normally. The run-state update executes immediately after.
 
-**"Pause — resume later"** — Pipeline halts gracefully. `run-state.json` retains the current `stage` value (the stage about to begin), so `/the-shaman-pipe --resume {run-id}` re-enters at the correct point. The worktree slot remains claimed; heartbeat stops. The slot becomes stale after 10 minutes and may be auto-released if another run needs it.
+**"Pause — resume later"** — Pipeline halts gracefully. `run-state.json` retains the current `stage` value (the stage about to begin), so `/axiom --resume {run-id}` re-enters at the correct point. The worktree slot remains claimed; heartbeat stops. The slot becomes stale after 10 minutes and may be auto-released if another run needs it.
 
-**"Cancel pipeline"** — Enters the same cancellation flow as the `.shaman-pipe/CANCEL` sentinel: release worktree slot, archive branch, clear run-state, write partial run log to `.shaman-pipe/logs/{run-id}.json`.
+**"Cancel pipeline"** — Enters the same cancellation flow as the `.axiom/CANCEL` sentinel: release worktree slot, archive branch, clear run-state, write partial run log to `.axiom/logs/{run-id}.json`.
 
 </Checkpoint_Gate>
 
 <Tool_Usage>
-- `Write(".shaman-pipe/state/run-state.json", ...)` / `Read(".shaman-pipe/state/run-state.json")` / `Bash("rm -f .shaman-pipe/state/run-state.json")` -- self-contained run state for resume and cancellation
+- `Write(".axiom/state/run-state.json", ...)` / `Read(".axiom/state/run-state.json")` / `Bash("rm -f .axiom/state/run-state.json")` -- self-contained run state for resume and cancellation
 - `TaskCreate(subagent_type="general-purpose", model="sonnet", ...)` -- spawn parallel Sonnet agents in Stage 3
 - `SendMessage(task_id, ...)` -- communicate with spawned agents if needed
 - `TaskGet(task_id)` / `TaskList()` -- monitor agent completion in Stage 3
@@ -2150,12 +2150,12 @@ Options: `["Proceed to Stage 6: Commit", "Pause — resume later", "Cancel pipel
 
 | Scenario | Behavior |
 |---|---|
-| Stage 0 interrupted | Resume from run-state.json if it exists. `Read(".shaman-pipe/state/run-state.json")` returns stage and run_id. Re-read `.shaman-pipe/state/{run-id}/design.json` if Phase A completed. Resume Phase B if design.json exists but no chosen_approach. |
-| Stage 3 agent crash | Heartbeat expires after 10 minutes with no update. Next `/the-shaman-pipe` invocation or stale check releases the slot with a warning. Branch is archived, not deleted. Run state preserved for debugging. |
+| Stage 0 interrupted | Resume from run-state.json if it exists. `Read(".axiom/state/run-state.json")` returns stage and run_id. Re-read `.axiom/state/{run-id}/design.json` if Phase A completed. Resume Phase B if design.json exists but no chosen_approach. |
+| Stage 3 agent crash | Heartbeat expires after 10 minutes with no update. Next `/axiom` invocation or stale check releases the slot with a warning. Branch is archived, not deleted. Run state preserved for debugging. |
 | Stage 6 merge fail (direct mode) | Target branch left in pre-merge state. Run logs record the failure. Manual resolution required -- no auto-rollback of a partial merge. Pool slot released. |
-| Budget exhausted | Structured escalation report written to `.shaman-pipe/state/{run-id}/escalation.json`. Branch preserved for manual inspection. Pool slot remains claimed. Pipeline halts with human-readable summary. |
+| Budget exhausted | Structured escalation report written to `.axiom/state/{run-id}/escalation.json`. Branch preserved for manual inspection. Pool slot remains claimed. Pipeline halts with human-readable summary. |
 | Pool full (all slots claimed) | Check stale slots first (heartbeat > 10 min). If stale found, release and claim. If no stale, queue: wait 5 seconds, retry. Repeat until slot available. User can `/cancel` to exit queue. |
-| Cancel during any stage (`.shaman-pipe/CANCEL` sentinel) | Release worktree slot (set status to available). Archive feature branch. Clear run state (`rm -f .shaman-pipe/state/run-state.json`). Write partial run log to `.shaman-pipe/logs/{run-id}.json` with `stages_completed` reflecting progress. Remove sentinel (`rm -f .shaman-pipe/CANCEL`). |
+| Cancel during any stage (`.axiom/CANCEL` sentinel) | Release worktree slot (set status to available). Archive feature branch. Clear run state (`rm -f .axiom/state/run-state.json`). Write partial run log to `.axiom/logs/{run-id}.json` with `stages_completed` reflecting progress. Remove sentinel (`rm -f .axiom/CANCEL`). |
 | `gh` CLI not authenticated | Stage 1 branch protection check falls back gracefully (warns, uses config.json value). Stage 6 PR creation fails with clear error pointing to `gh auth login`. |
 | Critic pass fails 3 times | Pipeline halts at Stage 2. Contracts are fundamentally flawed. Human review of design.json and contracts required. |
 | RE-PLAN issued twice for same units | Second RE-PLAN exhausts the ARCH correction budget for those units. Escalation report produced. |
@@ -2168,7 +2168,7 @@ Options: `["Proceed to Stage 6: Commit", "Pause — resume later", "Cancel pipel
 <Good>
 Greenfield invocation:
 ```
-User: /the-shaman-pipe "add REST API for user preferences with CRUD operations"
+User: /axiom "add REST API for user preferences with CRUD operations"
 
 Stage 0: Phase A clarity loop runs 6 rounds, ambiguity drops to 16%
          Opus proposes: (1) Express + Prisma, (2) Fastify + Drizzle, (3) Hono + raw SQL
@@ -2219,11 +2219,11 @@ Why good: Correction chain used minimum intervention. Budget tracked correctly. 
 <Good>
 Concurrent features:
 ```
-Session A: /the-shaman-pipe "add user preferences API"
+Session A: /axiom "add user preferences API"
   Claims feature-1 slot
   Running Stage 3...
 
-Session B: /the-shaman-pipe "add notification service"
+Session B: /axiom "add notification service"
   Check 5 (conflict scan): no scope overlap with Session A
   Claims feature-2 slot
   Running Stage 2...
@@ -2270,15 +2270,15 @@ Why bad: LOGIC budget is 2 per unit. After attempt 1, Opus should diagnose. Afte
 - **Per-unit correction budget exhausted:** Produce escalation report. Halt pipeline for that unit.
 - **Global correction ceiling reached (3 x N units):** Produce escalation report. Halt entire pipeline.
 - **Stage 5 REJECT verdict:** Hard stop. Archive branch. Write rejection rationale.
-- **User says "stop", "cancel", "abort" or creates `.shaman-pipe/CANCEL`:** Release slot, archive branch, clear state.
+- **User says "stop", "cancel", "abort" or creates `.axiom/CANCEL`:** Release slot, archive branch, clear state.
 - **Stage 6 merge conflict in direct mode:** Log failure, leave target branch clean, require manual resolution.
 </Escalation_And_Stop_Conditions>
 
 <Final_Checklist>
 - [ ] Run ID generated and state directory created
-- [ ] Run state written to .shaman-pipe/state/run-state.json at Stage 0 start
-- [ ] Namespace `.shaman-pipe/` bootstrapped (idempotent)
-- [ ] `.gitignore` updated with `.shaman-pipe/worktrees/` and `.shaman-pipe/state/`
+- [ ] Run state written to .axiom/state/run-state.json at Stage 0 start
+- [ ] Namespace `.axiom/` bootstrapped (idempotent)
+- [ ] `.gitignore` updated with `.axiom/worktrees/` and `.axiom/state/`
 - [ ] Stage 0: Phase A clarity loop completed with ambiguity <= 20%
 - [ ] Stage 0: design.json written with all required fields
 - [ ] Stage 0: User selected architectural approach via AskUserQuestion
@@ -2298,8 +2298,8 @@ Why bad: LOGIC budget is 2 per unit. After attempt 1, Opus should diagnose. Afte
 - [ ] Stage 5: Opus APPROVE verdict across all three lenses
 - [ ] Stage 6: PR created or direct merge completed
 - [ ] Stage 6: Pool slot released
-- [ ] Stage 6: Run state archived to `.shaman-pipe/logs/{run-id}.json`
-- [ ] Run state cleared (rm .shaman-pipe/state/run-state.json) at Stage 6 completion
+- [ ] Stage 6: Run state archived to `.axiom/logs/{run-id}.json`
+- [ ] Run state cleared (rm .axiom/state/run-state.json) at Stage 6 completion
 - [ ] No worktree collision with other active runs
 - [ ] Correction budgets respected (per-unit and global ceiling)
 </Final_Checklist>
@@ -2308,7 +2308,7 @@ Why bad: LOGIC budget is 2 per unit. After attempt 1, Opus should diagnose. Afte
 
 ## Configuration
 
-`.shaman-pipe/config.json` -- set during first Stage 0 run, persisted per project:
+`.axiom/config.json` -- set during first Stage 0 run, persisted per project:
 
 ```json
 {
@@ -2325,11 +2325,11 @@ Why bad: LOGIC budget is 2 per unit. After attempt 1, Opus should diagnose. Afte
 
 ## Resume
 
-If interrupted at any stage, re-invoke `/the-shaman-pipe` (no arguments needed). The skill reads `.shaman-pipe/state/run-state.json` and resumes from the last completed stage:
+If interrupted at any stage, re-invoke `/axiom` (no arguments needed). The skill reads `.axiom/state/run-state.json` and resumes from the last completed stage:
 
 | Interrupted At | Resume Behavior |
 |---|---|
-| Stage 0 Phase A | `interview-state.json` exists in `.shaman-pipe/state/{run-id}/`. Re-invoke `/the-shaman-pipe` to continue from the last completed round. |
+| Stage 0 Phase A | `interview-state.json` exists in `.axiom/state/{run-id}/`. Re-invoke `/axiom` to continue from the last completed round. |
 | Stage 0 Phase B | design.json exists but no chosen_approach. Re-present approach selection. |
 | Stage 1 | Re-run all 7 checks (idempotent). |
 | Stage 2 | If feature-plan.json exists, check for contracts. Resume Critic pass if contracts exist. |
@@ -2357,14 +2357,14 @@ If interrupted at any stage, re-invoke `/the-shaman-pipe` (no arguments needed).
 
 ## State Management
 
-The Shaman Pipe manages its own state under `.shaman-pipe/state/run-state.json`. No external dependencies.
+Axiom manages its own state under `.axiom/state/run-state.json`. No external dependencies.
 
 **Schema:**
 ```json
 {
   "active": true,
   "stage": 0,
-  "run_id": "sp-a3f2c1d9",
+  "run_id": "ax-a3f2c1d9",
   "phase": "A",
   "feature_slug": "stripe-webhook-handler",
   "started_at": "2026-03-13T10:00:00Z"
@@ -2376,15 +2376,15 @@ The Shaman Pipe manages its own state under `.shaman-pipe/state/run-state.json`.
 - Updated on every stage transition (stage number incremented)
 - Cleared (file deleted) at Stage 6 completion or on cancellation
 
-**Cancellation sentinel:** Create `.shaman-pipe/CANCEL` to request cancellation. The pipeline checks for this file at the start of each stage and enters the cancellation flow if found.
+**Cancellation sentinel:** Create `.axiom/CANCEL` to request cancellation. The pipeline checks for this file at the start of each stage and enters the cancellation flow if found.
 
-**Resume:** On `/the-shaman-pipe` invocation with no arguments, if `run-state.json` exists, read it to determine `run_id` and `stage`, then resume from the appropriate stage.
+**Resume:** On `/axiom` invocation with no arguments, if `run-state.json` exists, read it to determine `run_id` and `stage`, then resume from the appropriate stage.
 
-**Scope clarification:** `.shaman-pipe/state/run-state.json` stores the active/phase signal needed for resume and cancellation.
+**Scope clarification:** `.axiom/state/run-state.json` stores the active/phase signal needed for resume and cancellation.
 
 ## Ticket-Driven Mode
 
-`/the-shaman-pipe --ticket GH-142` fetches the issue and seeds brainstorming with ticket context:
+`/axiom --ticket GH-142` fetches the issue and seeds brainstorming with ticket context:
 
 ```
 Bash("gh issue view 142 --json title,body,labels,assignees")
@@ -2401,16 +2401,16 @@ If the ticket lacks acceptance criteria, brainstorming will surface this gap dur
 ## Worktree Lifecycle
 
 ```
-Creation:   git worktree add .shaman-pipe/worktrees/{slot-id} -b feature/sp-{run-id}-{slug}
+Creation:   git worktree add .axiom/worktrees/{slot-id} -b feature/ax-{run-id}-{slug}
 Usage:      All Stage 3 agents work inside this directory
-Cleanup:    git worktree remove .shaman-pipe/worktrees/{slot-id} --force
+Cleanup:    git worktree remove .axiom/worktrees/{slot-id} --force
 ```
 
 The worktree is a full git working directory with its own HEAD, index, and working tree. Changes in the worktree do not affect the main working directory. This enables concurrent feature development without session collision.
 
 ## Correction Budget Tracking
 
-Track correction attempts per-unit and globally in run state at `.shaman-pipe/state/{run-id}/corrections.json`:
+Track correction attempts per-unit and globally in run state at `.axiom/state/{run-id}/corrections.json`:
 
 ```json
 {
@@ -2443,26 +2443,26 @@ Before each correction attempt:
 
 ## Pipeline Cancellation
 
-Create `.shaman-pipe/CANCEL` to cancel the active run (e.g. `touch .shaman-pipe/CANCEL`). The pipeline checks for this sentinel at the start of each stage (1 through 6). When detected:
+Create `.axiom/CANCEL` to cancel the active run (e.g. `touch .axiom/CANCEL`). The pipeline checks for this sentinel at the start of each stage (1 through 6). When detected:
 
 ```
-Step 1: Read .shaman-pipe/state/run-state.json to get run_id and current stage
+Step 1: Read .axiom/state/run-state.json to get run_id and current stage
 Step 2: Remove agent sub-worktrees for current stage (if Stage 3):
-          git worktree list --porcelain | grep '.shaman-pipe/worktrees/{slot-id}/agents' | awk '/worktree/{print $2}' | xargs -r -I{} git worktree remove {} --force
+          git worktree list --porcelain | grep '.axiom/worktrees/{slot-id}/agents' | awk '/worktree/{print $2}' | xargs -r -I{} git worktree remove {} --force
 Step 3: Remove feature worktree:
-          git worktree remove .shaman-pipe/worktrees/{slot-id} --force
+          git worktree remove .axiom/worktrees/{slot-id} --force
 Step 4: Delete sub-branches and feature branch:
           git branch --list 'feature/{run-id}/*' | xargs -r git branch -D
-          git branch -D feature/sp-{run-id}-{slug} 2>/dev/null || true
+          git branch -D feature/ax-{run-id}-{slug} 2>/dev/null || true
 Step 5: Release pool slot (set status back to "available" in pool.json)
-Step 6: Write partial run log to .shaman-pipe/logs/{run-id}.json
+Step 6: Write partial run log to .axiom/logs/{run-id}.json
 Step 6b: Record timing and print summary:
-          Bash("node ~/.claude/hud/shaman-timing.mjs --cancel || true")
-          Bash("node ~/.claude/hud/shaman-summary.mjs --run-id {run-id} || true")
+          Bash("node ~/.claude/hud/axiom-timing.mjs --cancel || true")
+          Bash("node ~/.claude/hud/axiom-summary.mjs --run-id {run-id} || true")
 Step 7: Clear run state:
-          Bash("rm -f .shaman-pipe/state/run-state.json")
+          Bash("rm -f .axiom/state/run-state.json")
 Step 8: Remove sentinel:
-          Bash("rm -f .shaman-pipe/CANCEL")
+          Bash("rm -f .axiom/CANCEL")
 ```
 
 </Advanced>

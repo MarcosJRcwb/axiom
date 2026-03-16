@@ -16,19 +16,19 @@ assignees: ''
 ## Command Used
 
 ```bash
-/the-shaman-pipe "..."
+/axiom "..."
 ```
 
 ## Which Stage Failed?
 
-- [ ] Pre-stage (Brainstorming)
-- [ ] Stage 0 (Design Refinement)
-- [ ] Stage 1 (Environment Check)
-- [ ] Stage 2 (Planning & Contracts)
-- [ ] Stage 3 (Implementation)
-- [ ] Stage 4 (Validation)
-- [ ] Stage 5 (Review)
-- [ ] Stage 6 (Commit & PR)
+- [ ] Pre-stage (Brainstorming / Establish the Premise)
+- [ ] Stage 0 (Refine the Premise)
+- [ ] Stage 1 (Inspect the System)
+- [ ] Stage 2 (Derive the Axioms)
+- [ ] Stage 3 (Execute the Inference)
+- [ ] Stage 4 (Verify the Proof)
+- [ ] Stage 5 (Test for Contradictions)
+- [ ] Stage 6 (Commit the Result)
 - [ ] Unknown / not sure
 
 ## Expected Behavior
@@ -41,7 +41,7 @@ What happened instead? Include error messages if available.
 
 ## Run State (if available)
 
-Paste the contents of `.shaman-pipe/state/run-state.json`:
+Paste the contents of `.axiom/state/run-state.json`:
 
 ```json
 

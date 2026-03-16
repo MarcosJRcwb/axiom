@@ -101,3 +101,32 @@ Each active feature gets its own git worktree:
 ```
 
 This allows multiple pipeline runs in parallel without branch conflicts. Worktrees are created at Stage 1 and cleaned up at Stage 6 (or on cancellation).
+
+## Future Work: Codebase Integration Visualization
+
+**Status:** Planned — currently addressed by using [Understand-Anything](https://github.com/Lum1104/Understand-Anything) as a complementary tool alongside axiom.
+
+**Goal:** After axiom completes implementation (post-Stage 3), generate an interactive visual showing how the new feature integrates into the existing codebase — a high-level sequence/flow diagram of how things work end-to-end at runtime.
+
+### Current approach (external)
+
+Install Understand-Anything as a separate Claude Code plugin and run `/understand` after an axiom run completes. This gives a full knowledge graph of the codebase including the newly implemented feature.
+
+### Native integration (future)
+
+Build visualization directly into axiom's pipeline as an optional post-implementation stage:
+
+- **Trigger:** After Stage 3 (implementation) completes, before Stage 4 (validation)
+- **Output:** Interactive browser-based diagram (React Flow or draw.io `.drawio` file) showing the runtime flow of the implemented feature through the codebase
+- **Scope:** After-only view (no before/after diff) — shows the final state of how the feature operates
+- **Opt-in:** Config-level setting in `.axiom/config.json` (`"generate_diagram": true|false`), overridable per-run with `--diagram` / `--no-diagram`
+- **Key elements:**
+  - New and modified files as nodes, color-coded by role (handler, service, data, utility)
+  - Runtime sequence flow (request path through the system)
+  - Annotations marking which components are new vs pre-existing
+
+### Design considerations
+
+- Axiom currently has zero external dependencies beyond `git` and `gh`. A native visualization feature would either need to generate static artifacts (Mermaid, draw.io XML) or bundle a lightweight web viewer.
+- draw.io XML generation is attractive because users can open it in the browser (diagrams.net) or in VS Code/Cursor via the draw.io extension — no axiom-managed server needed.
+- The diagram should reflect what was *actually built*, not what was *planned* — implementation self-correction may change file scope from the original contracts.

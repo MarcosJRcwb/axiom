@@ -6,7 +6,7 @@ Thanks for your interest in improving Axiom. This project is a Claude Code skill
 
 ### Reporting Bugs
 
-If the pipeline misbehaves, please [open an issue](https://github.com/Guipetris/the-shaman-pipe/issues/new?template=bug_report.md) with:
+If the pipeline misbehaves, please [open an issue](https://github.com/Guipetris/axiom/issues/new?template=bug_report.md) with:
 
 - The command you ran
 - Which stage failed
@@ -16,7 +16,7 @@ If the pipeline misbehaves, please [open an issue](https://github.com/Guipetris/
 
 ### Suggesting Features
 
-Have an idea for improving the pipeline? [Open a feature request](https://github.com/Guipetris/the-shaman-pipe/issues/new?template=feature_request.md) describing:
+Have an idea for improving the pipeline? [Open a feature request](https://github.com/Guipetris/axiom/issues/new?template=feature_request.md) describing:
 
 - The problem you're trying to solve
 - Your proposed solution

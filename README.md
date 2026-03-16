@@ -31,8 +31,8 @@ mkdir -p ~/.claude/skills/axiom
 cp SKILL.md ~/.claude/skills/axiom/SKILL.md
 
 # Or clone and symlink (edits stay in sync)
-git clone https://github.com/Guipetris/the-shaman-pipe.git
-ln -s "$(pwd)/the-shaman-pipe/SKILL.md" ~/.claude/skills/axiom/SKILL.md
+git clone https://github.com/Guipetris/axiom.git
+ln -s "$(pwd)/axiom/SKILL.md" ~/.claude/skills/axiom/SKILL.md
 ```
 
 Then in any project:

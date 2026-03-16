@@ -1,0 +1,31 @@
+{
+  "unit_id": "event-store",
+  "run_id": "sp-a3f2c1d9",
+  "type": "new_file",
+  "file_path": "src/payments/webhooks/event-store.ts",
+  "description": "Idempotent event persistence layer. Stores raw Stripe events with the event ID as the deduplication key. Returns whether the event was newly stored or already existed.",
+  "inputs": {
+    "event_id": "Stripe event ID (evt_...)",
+    "event_type": "Stripe event type (e.g., invoice.payment_succeeded)",
+    "payload": "Full parsed event object"
+  },
+  "outputs": {
+    "store_result": "{ stored: boolean, event_id: string } — stored=false means duplicate"
+  },
+  "dependencies": {
+    "internal": [],
+    "external": ["Database client (uses existing project DB connection)"]
+  },
+  "acceptance_criteria": [
+    "First store of an event_id returns { stored: true }",
+    "Second store of the same event_id returns { stored: false } without error",
+    "Concurrent stores of the same event_id are safe (use INSERT ... ON CONFLICT DO NOTHING or equivalent)",
+    "Stored events include: event_id, event_type, payload, received_at timestamp"
+  ],
+  "restricted_files": [
+    "src/billing/schema.ts"
+  ],
+  "estimated_lines": 30,
+  "author": "opus",
+  "authored_at": "2026-03-15T14:23:07Z"
+}

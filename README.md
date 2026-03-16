@@ -294,7 +294,13 @@ Apache 2.0 — see [LICENSE](LICENSE).
 
 ---
 
-<!-- TODO: Add demo GIF showing a real pipeline run from invocation to PR creation -->
-<!-- TODO: Add example PR screenshot showing the pipeline's output quality -->
+<!-- TODO: Replace with a real demo GIF once you record a pipeline run -->
+<!-- Suggested tools: asciinema, VHS (charmbracelet/vhs), or screen recording + gifski -->
+
+## Example Artifacts
+
+Want to see what the pipeline actually produces? Check out the [example artifacts](docs/examples/) from a Stripe webhook handler run — includes the `design.json`, per-unit contracts, and an explanation of what each stage outputs.
+
+---
 
 If this project helped you, consider giving it a star. It helps others find it.

@@ -1,0 +1,46 @@
+{
+  "run_id": "sp-a3f2c1d9",
+  "feature_slug": "stripe-webhook-handler",
+  "ambiguity_score": 0.14,
+  "goals": [
+    "Validate Stripe webhook signatures using the shared secret",
+    "Persist raw webhook event to the events table with idempotency",
+    "Route events to domain handlers by event type",
+    "Return 200 immediately to Stripe, process asynchronously"
+  ],
+  "constraints": [
+    "Must not modify the existing billing schema",
+    "Must be idempotent on retry — duplicate events are silently ignored",
+    "Must validate signature before any processing",
+    "Handler errors must not cause 5xx responses to Stripe"
+  ],
+  "acceptance_criteria": [
+    "Signature validation rejects tampered payloads with 400",
+    "Valid events are persisted with the Stripe event ID as idempotency key",
+    "Duplicate events return 200 without re-processing",
+    "Unknown event types are logged and acknowledged, not rejected",
+    "Integration test covers: valid event, invalid signature, duplicate event"
+  ],
+  "chosen_approach": "Webhook-first with idempotency key and async fan-out",
+  "rejected_approaches": [
+    {
+      "name": "Polling-based sync",
+      "reason": "Latency — Stripe sends events within seconds, polling would add minutes of delay"
+    },
+    {
+      "name": "Queue-backed async",
+      "reason": "Over-engineering — SQS/Redis adds infrastructure for a feature that processes < 100 events/day"
+    }
+  ],
+  "scope": [
+    "src/payments/webhooks/",
+    "src/payments/handlers/",
+    "tests/payments/"
+  ],
+  "restricted": [
+    "src/billing/schema.ts",
+    "src/billing/subscriptions/"
+  ],
+  "source": "interview",
+  "ticket_id": null
+}

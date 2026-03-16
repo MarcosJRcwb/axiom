@@ -1,0 +1,34 @@
+{
+  "unit_id": "webhook-endpoint",
+  "run_id": "sp-a3f2c1d9",
+  "type": "new_file",
+  "file_path": "src/payments/webhooks/handler.ts",
+  "description": "Express route handler for POST /webhooks/stripe that validates signatures, deduplicates events, and dispatches to domain handlers.",
+  "inputs": {
+    "request_body": "Raw request body (Buffer, not parsed JSON — required for signature verification)",
+    "stripe_signature_header": "Stripe-Signature header value",
+    "webhook_secret": "STRIPE_WEBHOOK_SECRET from environment"
+  },
+  "outputs": {
+    "success": "200 with { received: true }",
+    "invalid_signature": "400 with { error: 'Invalid signature' }",
+    "server_error": "200 with { received: true } — errors are logged, never returned to Stripe"
+  },
+  "dependencies": {
+    "internal": ["src/payments/webhooks/event-store.ts"],
+    "external": ["stripe (for constructEvent signature verification)"]
+  },
+  "acceptance_criteria": [
+    "constructEvent is called with raw body, not parsed JSON",
+    "Invalid signatures return 400 before any processing",
+    "Events are checked against event-store before processing",
+    "Handler errors are caught and logged — response is always 200 for valid signatures",
+    "Route is registered as POST /webhooks/stripe with raw body parser"
+  ],
+  "restricted_files": [
+    "src/billing/schema.ts"
+  ],
+  "estimated_lines": 45,
+  "author": "opus",
+  "authored_at": "2026-03-15T14:23:07Z"
+}

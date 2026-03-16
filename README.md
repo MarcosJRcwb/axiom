@@ -12,6 +12,13 @@ You describe what to build. Opus designs and reviews. Sonnet agents implement in
 /the-shaman-pipe "add stripe webhook handler"
 ```
 
+<details>
+<summary>See the full pipeline in action</summary>
+
+![Demo](docs/demo.gif)
+
+</details>
+
 ---
 
 ## Start in 60 Seconds
@@ -293,9 +300,6 @@ Apache 2.0 — see [LICENSE](LICENSE).
 *You return to your terminal to find a pull request waiting. You did not write a single line of code. Whether this is enlightenment or delegation is left as an exercise for the reader.*
 
 ---
-
-<!-- TODO: Replace with a real demo GIF once you record a pipeline run -->
-<!-- Suggested tools: asciinema, VHS (charmbracelet/vhs), or screen recording + gifski -->
 
 ## Example Artifacts
 

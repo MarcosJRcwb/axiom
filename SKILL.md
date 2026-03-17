@@ -6,13 +6,14 @@ description: >
   Sonnet implementation against Opus-authored contracts, Haiku validation, Opus security review,
   and Haiku commit — with git worktree isolation and a self-correcting retry loop that classifies
   failures before escalating. Use when the user says "axiom", "ax", "first-principles",
-  "full pipeline", "end-to-end", or wants a feature implemented from idea to committed code
-  with no manual steps.
+  "full pipeline", "end-to-end", "from idea to PR", "from idea to code",
+  "build this feature", "implement end-to-end", or wants a feature implemented from idea
+  to committed code with no manual steps.
 license: Apache-2.0
-compatibility: Requires git and gh CLI (authenticated)
+compatibility: Requires git and gh CLI (authenticated). Optional OMC integration for notifications and project memory.
 metadata:
   author: Guipetris
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 <Purpose>
@@ -134,7 +135,8 @@ Bash("mkdir -p .axiom/worktrees .axiom/state .axiom/logs")
   "auto_merge_on_ci_pass": false,
   "test_command": null,
   "package_manager": null,
-  "checkpoint_mode": false
+  "checkpoint_mode": false,
+  "post_impl_cleanup": false
 }
 ```
 
@@ -176,7 +178,24 @@ Write(".axiom/worktrees/pool.json", poolJson)
 Bash("grep -q '.axiom/worktrees/' .gitignore 2>/dev/null || printf '\n# Axiom\n.axiom/worktrees/\n.axiom/state/\n' >> .gitignore")
 ```
 
-Only `.axiom/worktrees/` and `.axiom/state/` are excluded. `config.json` and `logs/` can be committed.
+Only `.axiom/worktrees/` and `.axiom/state/` are excluded. `config.json`, `logs/`, and `project-memory.json` can be committed.
+
+**Step 6:** Initialize project memory if it does not exist:
+
+```
+If not exists .axiom/project-memory.json:
+Write(".axiom/project-memory.json", {
+  "version": "1.0",
+  "patterns": [],
+  "correction_history": [],
+  "reviewer_notes": []
+})
+```
+
+Project memory is committed to the repo (NOT gitignored). It accumulates cross-run learnings:
+- **patterns**: Codebase patterns discovered during brownfield detection and implementation
+- **correction_history**: What fix strategies worked for which failure types
+- **reviewer_notes**: Recurring reviewer feedback and how it was resolved
 
 ---
 
@@ -304,6 +323,21 @@ Bash("node ~/.claude/hud/axiom-timing.mjs --start-stage 0 \"Establish the Premis
 ### Phase A: Socratic Clarity Loop
 
 Axiom implements Socratic questioning directly — no external skill required.
+
+#### Step 0.5: Load Project Memory
+
+If `.axiom/project-memory.json` exists, read it and store as context for question generation and approach design:
+
+```
+Read(".axiom/project-memory.json")
+```
+
+Project memory provides cross-run context:
+- **patterns**: Known codebase patterns (e.g., "API routes use Express middleware chain") inform question generation -- don't ask the user about patterns already discovered
+- **correction_history**: Past fix strategies inform the Adaptive Correction System -- if "DTO mapping layer" resolved LOGIC failures before, suggest it earlier
+- **reviewer_notes**: Recurring reviewer concerns inform constraint generation -- if security reviews consistently flag input validation, add it as a default constraint
+
+Store as `project_memory` for use in Phase A question generation and Phase B approach design.
 
 #### Step 1: Detect Project Type
 
@@ -1034,6 +1068,47 @@ Read all contracts and design.json, then evaluate each check. For each failed ch
 
 Stage 3 does NOT begin until all contracts pass the Critic.
 
+### Generate PRD from Contracts
+
+After all contracts pass the Critic, generate a PRD (Product Requirements Document) for structured per-unit completion tracking. This maps each contract's acceptance criteria into a trackable structure that Stage 4 updates and Stage 6 gates on.
+
+Read all contracts from `.axiom/state/{run-id}/contracts/` and generate:
+
+```json
+{
+  "version": "1.0",
+  "run_id": "{run-id}",
+  "generated_from": "contracts",
+  "stories": [
+    {
+      "id": "{unit-id}",
+      "title": "{unit-id human-readable title from contract}",
+      "contract_path": "contracts/{unit-id}.json",
+      "acceptance_criteria": [
+        "{extracted from contract outputs, side_effects, and function_signatures}"
+      ],
+      "passes": false,
+      "last_verified_at": null,
+      "correction_count": 0
+    }
+  ]
+}
+```
+
+For each contract:
+1. Extract testable acceptance criteria from `outputs`, `side_effects`, and `function_signatures`
+2. Each criterion should be a concrete, verifiable statement (e.g., "Function handleWebhook returns WebhookResponse with status field", "Event persisted to events table via INSERT")
+3. Set `passes: false` -- Stage 4 validation will update this
+
+```
+Write(".axiom/state/{run-id}/prd.json", prdJson)
+```
+
+The PRD serves three purposes:
+- **Stage 4** updates `passes` per story based on test/validation results
+- **Correction system** targets only stories with `passes: false`
+- **Stage 6** blocks if any story has `passes: false`
+
 ---
 
 ## Stage 3 -- Implementation (Sonnet x N, parallel)
@@ -1134,29 +1209,54 @@ Each agent gets a fully isolated working directory. The sub-branch is created of
 **Agent instructions (injected into each TaskCreate):**
 
 ```
-You are implementing unit "{unit-id}" for the-axiom-pipe run "{run-id}".
+You are implementing unit "{unit-id}" for axiom run "{run-id}".
 
-Your contract:
+══════════════════════════════════════════════════════════════
+CONTRACT (ground truth -- deviations will be caught and rejected)
+══════════════════════════════════════════════════════════════
+
 {contract JSON}
 
-Instructions:
+══════════════════════════════════════════════════════════════
+HARD CONSTRAINTS (enforced at contract gate after completion)
+══════════════════════════════════════════════════════════════
+
+SIGNATURES: You MUST implement these exact function signatures:
+{contract.function_signatures, one per line}
+
+RETURN SHAPES: Every function must return exactly:
+{contract.outputs, one per line}
+
+SIDE EFFECTS: Your implementation MUST produce these effects:
+{contract.side_effects, one per line}
+
+RESTRICTED FILES (do NOT read, modify, import from, or reference):
+{contract.restricted_from, one per line}
+
+FILE SCOPE: You may ONLY create or modify these files:
+{contract.files, one per line}
+
+══════════════════════════════════════════════════════════════
+INSTRUCTIONS
+══════════════════════════════════════════════════════════════
+
 1. Your isolated worktree is at: {agent_worktree_path}
    (.axiom/worktrees/{slot-id}/agents/{unit-id}/)
 2. All your work happens in this directory -- do NOT navigate outside it
 3. Implement the files listed in your contract
-4. Your implementation MUST match:
-   - Function signatures exactly as declared in contract.function_signatures
-   - Return shapes matching contract.outputs
-   - Side effects matching contract.side_effects
-   - You MUST NOT touch any file in contract.restricted_from
-5. After implementation, commit your changes:
+4. Before writing any code, re-read the HARD CONSTRAINTS above
+5. After implementation, self-check:
+   - Does every function signature match exactly?
+   - Does every return shape match?
+   - Are all declared side effects present?
+   - Did you touch any restricted file? (If yes, undo immediately)
+6. Commit your changes:
    git add {contract.files}
    git commit -m "feat({unit-id}): implement {unit-id} per contract"
-6. Report completion
-
-RESTRICTED FILES (do NOT read, modify, or import from):
-{contract.restricted_from}
+7. Report completion
 ```
+
+The enhanced prompt structure separates contract, constraints, and instructions into visually distinct blocks. This reduces the chance of agents drifting from contract requirements mid-implementation. The self-check step (5) acts as a lightweight pre-gate before the formal inline contract gate runs.
 
 **Parallelism control:** Spawn agents up to the `parallelism` value from the feature plan. If `parallelism` is 2 and there are 4 units, spawn the first 2, wait for them to complete, then spawn the next 2 (respecting dependency order).
 
@@ -1164,6 +1264,15 @@ Units with unresolved dependencies must wait for their dependencies to complete 
 
 **Agent status updates:** Before spawning each batch, update `agent-status.json` -- set batch agents to `"running"` and write the full file. Report to user which agents are starting:
 > "Batch {N}: Starting agents {unit-id-1}, {unit-id-2}..."
+
+**HUD integration:** The `agent-status.json` file is read by `axiom-hud.mjs` to display real-time agent progress in the status line. Status transitions that should be written to `agent-status.json`:
+- `"pending"` → agent queued, waiting for dependency resolution or parallelism slot
+- `"implementing"` → agent spawned and working
+- `"merging"` → agent completed, merge protocol running for this unit
+- `"correcting"` → contract gate failed, entering correction system
+- `"completed"` → merged and contract gate passed
+
+HUD reads this file and renders: `Axiom S3 [{completed}/{total}] {unit-id}:{status} ...`
 
 ### Inline Contract Gate (per agent, Sonnet validates)
 
@@ -1276,6 +1385,31 @@ TaskCreate(
 **Step 5: Repeat for each unit in merge_order**
 
 After all units are merged, the feature branch contains the complete implementation.
+
+### Optional: Post-Implementation Cleanup (Stage 3.5)
+
+If `config.json.post_impl_cleanup` is `true`, run a slop-cleaning pass on the implementation output before Stage 4 validation. This catches AI-generated code patterns that compile and pass tests but degrade maintainability:
+
+1. Get the list of files modified by the implementation:
+   ```
+   Bash("cd {worktree_path} && git diff --name-only {base_branch}...HEAD")
+   ```
+
+2. Invoke the `/ai-slop-cleaner` skill (if available) targeting only those files:
+   ```
+   Skill("ai-slop-cleaner", args="--files {modified_files} --review")
+   ```
+
+3. If `/ai-slop-cleaner` is not available, skip silently. This is an optional enhancement.
+
+4. If the cleaner makes changes, commit them:
+   ```
+   Bash("cd {worktree_path} && git add -A && git commit -m 'refactor: post-implementation cleanup via ai-slop-cleaner' || true")
+   ```
+
+**Slop patterns targeted:** dead code, needless abstraction, boundary violations, duplication across units, over-engineered error handling, unnecessary type assertions.
+
+**Constraint:** The cleaner MUST NOT change any function signature, return shape, or side effect declared in contracts. Contract compliance is verified again at Stage 4.
 
 ---
 
@@ -1427,7 +1561,74 @@ Persist the report for Stage 5 to reference on resume:
 Write(".axiom/state/{run-id}/validation-report.json", validationReport)
 ```
 
-Any failure enters the Adaptive Correction System. Success gates Stage 5.
+### Step 6: Update PRD Story Status
+
+Read `.axiom/state/{run-id}/prd.json` and update each story based on validation results:
+
+For each story in `prd.json`:
+1. Check if all acceptance criteria for this story map to passing tests/checks in the validation report
+2. If all criteria pass: set `passes: true`, `last_verified_at: <ISO timestamp>`
+3. If any criterion fails: keep `passes: false`, increment `correction_count`
+
+```
+Read(".axiom/state/{run-id}/prd.json")
+// Update per-story passes based on validation results
+Write(".axiom/state/{run-id}/prd.json", updatedPrd)
+```
+
+### Step 7: Validation Cycling (UltraQA-style)
+
+If any validation check fails, do NOT immediately enter the Adaptive Correction System. Instead, run an iterative fix-and-recheck cycle (max 5 iterations) inspired by OMC's UltraQA pattern:
+
+**Cycle loop (max 5 iterations):**
+
+1. **Diagnose:** Haiku reads the failure output and classifies what went wrong:
+   - Which tests failed and why
+   - Which type errors exist and in which files
+   - Which lint violations need fixing
+
+2. **Fix:** Spawn Sonnet to apply targeted fixes based on Haiku's diagnosis:
+   ```
+   TaskCreate(
+     subagent_type="general-purpose",
+     model="sonnet",
+     description="Fix validation failures (cycle {N}/5)",
+     context={
+       "failures": {structured failure list from Haiku diagnosis},
+       "worktree_path": "{worktree_path}",
+       "contracts": {affected contract JSONs},
+       "instruction": "Fix ONLY the listed failures. Do not refactor, do not add features. Minimal changes to make checks pass."
+     }
+   )
+   ```
+
+3. **Recheck:** Re-run the full validation suite (tests, typecheck, lint)
+
+4. **Evaluate:**
+   - If all checks pass: exit cycle, update PRD, proceed to Stage 5
+   - If same failure signature appears 3 times: early exit cycle (stuck in a loop)
+   - If cycle count reaches 5: exit cycle
+
+**Track failure signatures** to detect repeated failures:
+```json
+{
+  "cycle": 3,
+  "failure_signature": "test_webhook::test_signature_validation AssertionError: expected 200 got 401",
+  "seen_count": 2
+}
+```
+
+If a failure signature appears 3 times across cycles, it means the fix strategy is not working. Stop cycling for that failure.
+
+**After cycling exhausts (5 iterations or 3x same failure):**
+Enter the Adaptive Correction System with the accumulated failure context from all cycles. The correction system receives:
+- All cycle results (what was tried, what failed)
+- The final failure state
+- Which failures are "stuck" (3x same signature)
+
+This gives the correction system richer context than a single-pass failure would.
+
+**If cycling succeeds:** Update PRD, write final validation report, proceed to Stage 5. Success gates Stage 5.
 
 ---
 
@@ -1458,26 +1659,76 @@ Write(".axiom/state/run-state.json", {
 })
 ```
 
-### Three-Lens Review
+### Three-Lens Review (Independent Reviewer)
 
-Opus reviews the implementation against the contracts it designed -- closed-loop validation with authorship context.
+Stage 5 review MUST be performed by a **separate agent** spawned via TaskCreate -- NOT inline by the orchestrating Opus that designed the contracts. This prevents self-review bias: the model that designed the architecture must not be the same one evaluating its own implementation.
 
-**Lens 1: Security**
-- Trust boundaries: Does the implementation properly validate inputs at boundaries?
+**Reviewer selection:** Parse `--critic=` flag from invocation arguments if present. Options: `architect` (default), `critic`, `codex`. Store in run state for the reviewer dispatch.
+
+**Spawn the reviewer:**
+
+```
+TaskCreate(
+  subagent_type="general-purpose",
+  model="opus",
+  description="Independent Stage 5 review for axiom run {run-id}",
+  context={
+    "role": "independent_reviewer",
+    "critic_mode": "{architect|critic|codex}",
+    "contracts": {all contract JSONs from .axiom/state/{run-id}/contracts/},
+    "implementation_diff": {output of: git diff {base-branch}...feature/ax-{run-id}-{slug}},
+    "validation_report": {content of .axiom/state/{run-id}/validation-report.json},
+    "prd_status": {content of .axiom/state/{run-id}/prd.json},
+    "restricted_files": {from feature-plan.json}
+  }
+)
+```
+
+**IMPORTANT:** Do NOT pass `design.json`, interview transcripts, brainstorming spec, or the design conversation history to the reviewer. The reviewer sees only:
+- What was contracted (contracts)
+- What was built (implementation diff)
+- What was verified (validation report + PRD status)
+- What was off-limits (restricted files)
+
+This forces the reviewer to evaluate the implementation on its own merits, not anchored to the designer's intent.
+
+**Reviewer instructions (injected into TaskCreate):**
+
+```
+You are an independent reviewer for axiom run "{run-id}". You did NOT design these contracts or write this code. Your job is to evaluate the implementation against the contracts and test evidence provided.
+
+Review through three lenses:
+
+LENS 1 - SECURITY:
+- Trust boundaries: Does the implementation validate inputs at boundaries?
 - Input validation: Are all external inputs sanitized?
 - Secrets exposure: Are credentials, API keys, or tokens hardcoded?
-- OWASP surface: SQL injection, XSS, CSRF, path traversal, etc.
+- OWASP surface: SQL injection, XSS, CSRF, path traversal
 - Blast radius: Does the implementation touch anything beyond its declared scope?
+  Check: no file in restricted_files appears in the diff
 
-**Lens 2: Code Quality**
+LENS 2 - CODE QUALITY:
 - Contract adherence: Does the implementation match contract signatures, inputs, outputs, and side effects?
 - Anti-patterns: God objects, deep nesting, magic numbers, copy-paste duplication
-- Coupling: Does the implementation introduce tight coupling to external modules not declared in the contract?
+- Coupling: Tight coupling to external modules not declared in contracts?
 
-**Lens 3: Acceptance Criteria**
-- Compare each criterion from `design.json` against the actual implementation
-- Does the code actually deliver what Stage 0 specified?
-- Reference the Stage 4 validation report for test evidence
+LENS 3 - ACCEPTANCE CRITERIA:
+- For each story in prd.json, verify the implementation delivers what the contract specified
+- Reference the validation report for test evidence
+- Flag any story with passes: false
+
+Return a structured verdict as JSON:
+{
+  "verdict": "APPROVE|FIX_MINOR|RE-PLAN|REJECT",
+  "lens_results": {
+    "security": { "pass": true|false, "findings": [...] },
+    "code_quality": { "pass": true|false, "findings": [...] },
+    "acceptance": { "pass": true|false, "findings": [...] }
+  },
+  "fixes": [...],  // only for FIX_MINOR
+  "reason": "..."  // only for RE-PLAN or REJECT
+}
+```
 
 ### Verdicts
 
@@ -1485,7 +1736,7 @@ Opus reviews the implementation against the contracts it designed -- closed-loop
 
 **`FIX_MINOR`** -- Small issues found that Sonnet can fix with direction.
 
-Opus produces a structured fix list:
+The reviewer produces a structured fix list in `lens_results`:
 ```json
 {
   "verdict": "FIX_MINOR",
@@ -1505,15 +1756,15 @@ Action: Spawn Sonnet to apply fixes in the worktree:
 TaskCreate(
   subagent_type="general-purpose",
   model="sonnet",
-  description="Apply FIX_MINOR patches per Opus review",
+  description="Apply FIX_MINOR patches per independent review",
   context={
-    "fixes": {fix list from Opus},
+    "fixes": {fix list from reviewer},
     "worktree_path": "{worktree_path}"
   }
 )
 ```
 
-After Sonnet patches: re-run Stage 4 (Validation) -> re-run Stage 5 (Review). This loop is bounded by the correction budget.
+After Sonnet patches: re-run Stage 4 (Validation) -> re-run Stage 5 (Review with fresh independent reviewer). This loop is bounded by the correction budget.
 
 **`RE-PLAN`** -- Fundamental contract violation or architecture mismatch.
 
@@ -1579,6 +1830,16 @@ Write(".axiom/state/run-state.json", {
   "started_at": "<ISO timestamp>"
 })
 ```
+
+### PRD Completion Gate
+
+Before any commit or PR creation, verify all PRD stories are complete:
+
+```
+Read(".axiom/state/{run-id}/prd.json")
+```
+
+If any story has `passes: false`, do NOT proceed. This is a hard gate -- it means Stage 4 validation missed something or the PRD was not updated correctly. Log the failing stories and re-enter Stage 4 for those units.
 
 ### Read Config
 
@@ -1720,11 +1981,27 @@ Read the run log, agent status, and model timing data. Print a structured comple
 
 Read `.axiom/state/{run-id}/agent-status.json` for the agent details. Include each agent's unit-id, status, and whether corrections were needed. This gives the user a complete picture of what happened during the pipeline.
 
-**Step 7: Clear run state**
+**Step 7: Notifications (optional, OMC integration)**
+
+If OMC notification system is configured (Telegram, Discord, Slack, or webhook), send a completion notification:
+
+```
+Bash("omc notify 'Axiom pipeline completed: {feature_slug} — PR: {pr_url}' || true")
+```
+
+For failed or cancelled pipelines, send:
+```
+Bash("omc notify 'Axiom pipeline {failed|cancelled} at Stage {N}: {reason}' || true")
+```
+
+This is best-effort -- if OMC is not installed or notifications are not configured, the command fails silently (`|| true`). No axiom functionality depends on notifications.
+
+**Step 8: Clear run state**
 
 ```
 Bash("rm -f .axiom/state/run-state.json")
 Bash("rm -f .axiom/state/{run-id}/agent-status.json")
+Bash("rm -f .axiom/state/{run-id}/correction-loop.json")
 ```
 
 ---
@@ -1732,6 +2009,39 @@ Bash("rm -f .axiom/state/{run-id}/agent-status.json")
 ## Adaptive Correction System
 
 The correction system is invoked from Stages 3, 4, and 5 whenever a gate fails. Entry point is always Haiku classification.
+
+### Correction Persistence (Ralph-style Continuation)
+
+Correction chains can span multiple Claude Code response boundaries. To prevent losing progress when a session hits context limits or crashes mid-correction:
+
+**State tracking:** Before each correction attempt, write the current correction state to `.axiom/state/{run-id}/correction-loop.json`:
+
+```json
+{
+  "active": true,
+  "unit_id": "{unit-id}",
+  "failure_type": "{SYNTAX|LOGIC|ARCH|AMBIGUOUS}",
+  "stage": 4,
+  "attempt": 2,
+  "max_attempts": 2,
+  "accumulated_learnings": [
+    "Attempt 1: Sonnet self-correct changed return type but missed status field mapping",
+    "Attempt 2: Opus diagnosed missing DTO layer, Sonnet added mapping but type mismatch remains"
+  ],
+  "failure_history": [
+    {"attempt": 1, "approach": "self-correct", "result": "still fails", "signature": "WebhookResponse.status undefined"},
+    {"attempt": 2, "approach": "opus-diagnosed", "result": "partial fix", "signature": "type mismatch on status field"}
+  ]
+}
+```
+
+**On session resume:** If `.axiom/state/{run-id}/correction-loop.json` exists when the pipeline resumes (via `--resume`), read it and continue from the last attempt. The accumulated learnings from prior attempts are injected into the next correction prompt.
+
+**On correction success:** Delete `correction-loop.json` and proceed to the next gate check.
+
+**On budget exhaustion:** `correction-loop.json` is preserved alongside `escalation.json` for debugging. The accumulated learnings help the human understand what was tried.
+
+This persistence pattern is inspired by OMC's ralph loop but scoped to correction chains only -- axiom's main pipeline stages do not need hook-based continuation since each stage is designed to complete within a single response boundary.
 
 ### Failure Classifier (Haiku)
 
@@ -1902,9 +2212,41 @@ Pipeline halts. Branch is preserved for manual inspection. Pool slot remains cla
 
 > "Correction budget exhausted for unit {unit-id} ({failure_type}). {attempts_made} attempts made. Branch preserved at feature/ax-{run-id}-{slug}. See .axiom/state/{run-id}/escalation.json for full history."
 
+### Project Memory Updates (on correction resolution)
+
+When a correction attempt succeeds (the fixed code passes validation), record the pattern in project memory for future runs:
+
+```
+Read(".axiom/project-memory.json")
+// Append to correction_history:
+{
+  "failure_type": "{SYNTAX|LOGIC|ARCH|AMBIGUOUS}",
+  "pattern": "{short description of what went wrong}",
+  "resolution": "{what fixed it}",
+  "effectiveness": "resolved_attempt_{N}",
+  "run_id": "{run-id}",
+  "timestamp": "<ISO timestamp>"
+}
+Write(".axiom/project-memory.json", updatedMemory)
+```
+
+Similarly, when Stage 5 review completes (any verdict), record reviewer findings:
+
+```
+// Append to reviewer_notes:
+{
+  "concern": "{finding from any lens}",
+  "resolution": "{how it was resolved, or 'N/A' for APPROVE}",
+  "run_id": "{run-id}",
+  "timestamp": "<ISO timestamp>"
+}
+```
+
+Keep project memory concise: cap at 50 entries per category. When a category exceeds 50, remove the oldest entries. Patterns that appear frequently (3+ times) should be consolidated into a single entry with a `frequency` count.
+
 ### Correction Context (injected into every retry)
 
-Every correction attempt receives structured context, not raw error output:
+Every correction attempt receives structured context, not raw error output. **Additionally, include relevant entries from project memory** -- if the current failure type has been seen before, include the prior resolution as guidance:
 
 ```json
 {
@@ -2317,11 +2659,31 @@ Why bad: LOGIC budget is 2 per unit. After attempt 1, Opus should diagnose. Afte
   "pool_size": 3,
   "auto_merge_on_ci_pass": false,
   "test_command": null,
-  "package_manager": null
+  "package_manager": null,
+  "checkpoint_mode": false,
+  "post_impl_cleanup": false,
+  "stage3_workers": "claude",
+  "worktree_manager": "builtin"
 }
 ```
 
 `test_command` and `package_manager` are auto-detected if null. Set explicitly to override auto-detection (e.g., `"test_command": "npm run test:integration"` for non-standard test scripts).
+
+### OMC Integration Options
+
+These options enhance axiom when OMC (oh-my-claudecode) is installed. All are optional -- axiom works without OMC.
+
+**`stage3_workers`**: Controls which model providers execute Stage 3 implementation units.
+- `"claude"` (default): All units implemented by Claude Sonnet via TaskCreate
+- `"mixed"`: Units assigned to different providers based on characteristics. Requires OMC `/ask` command.
+- `"codex"`: All units implemented via `omc ask codex`. Requires OMC + Codex CLI.
+- `"gemini"`: All units implemented via `omc ask gemini`. Requires OMC + Gemini CLI.
+
+When using non-Claude workers, contract enforcement remains identical -- the inline contract gate runs regardless of which model wrote the code.
+
+**`worktree_manager`**: Controls worktree creation and cleanup.
+- `"builtin"` (default): Axiom's built-in pool with atomic claim protocol
+- `"psm"`: Delegate to OMC's Project Session Manager. Uses `omc teleport` for worktree creation and provides tmux session isolation. Falls back to builtin if PSM is unavailable.
 
 ## Resume
 

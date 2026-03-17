@@ -105,11 +105,31 @@ Parse `{{ARGUMENTS}}` to determine invocation mode. **All modes route through br
 - Resume from the last completed stage
 - **Timing preservation:** `model-timing.json` from the previous partial run is preserved. Do NOT call `--init` again. The resumed stage gets a fresh `--start-stage` call (gap between crash and resume is not counted). Entries without `ended_at` from the crashed stage are harmlessly skipped by readers.
 
+**Partial execution modes (standalone skill usage):**
+
+**Plan-only mode:** `/axiom --plan-only "feature description"`
+- Runs Brainstorming -> Stage 0 -> Stage 1 (env check) -> Stage 2 (contracts + RALPLAN-DR deliberation)
+- Stops after Stage 2. Does NOT proceed to implementation.
+- Outputs: `design.json`, `feature-plan.json`, per-unit contracts, `adr.json`
+- Use case: design and plan a feature without implementing it. Review contracts before committing to execution.
+- To continue later: `/axiom --resume {run-id}` picks up at Stage 3.
+
+**Review-only mode:** `/axiom --review-only --branch {branch-name}`
+- Skips Stages 0-3. Reads contracts from `.axiom/state/{run-id}/` and the implementation diff from the specified branch.
+- Runs Stage 4 (validation) -> Stage 5 (three-lens parallel review)
+- Outputs: validation report, structured review verdict
+- Does NOT commit or create PR.
+- Use case: review an existing implementation against its contracts. Works for manual implementations or code from other tools.
+- Requires: `.axiom/state/{run-id}/contracts/` must exist with valid contracts for the branch.
+
 **Flags:**
 - `--init` : Allow git init if no .git directory exists
 - `--ticket {id}` : Ticket-driven mode (ticket seeds brainstorming)
 - `--spec {path}` : Spec-driven mode (spec seeds brainstorming)
 - `--resume {run-id}` : Explicit resume of a specific run
+- `--plan-only` : Stop after Stage 2 (planning + contracts)
+- `--review-only --branch {name}` : Run only Stage 4 + 5 on an existing branch
+- `--critic {architect|critic|codex}` : Select Stage 5 reviewer type (default: architect)
 
 ---
 
@@ -954,6 +974,120 @@ Proposed modification: {modification}
 Proceed with modification, or continue with original scope?
 ```
 
+### Structured Deliberation (RALPLAN-DR)
+
+After the Challenge-the-Brief gate passes, run a structured deliberation loop before generating contracts. This ensures design choices are challenged and documented, not just validated for correctness.
+
+**Step 1: Planner produces RALPLAN-DR summary.**
+
+Based on `design.json` and the codebase context, produce:
+
+```json
+{
+  "principles": [
+    "Separation of concerns: webhook handling vs event persistence",
+    "Idempotency: every operation must be safely retryable",
+    "Blast radius: changes confined to src/payments/"
+  ],
+  "decision_drivers": [
+    "Must not modify billing schema (hard constraint)",
+    "Must handle Stripe signature verification (security requirement)",
+    "Should minimize new dependencies (operational preference)"
+  ],
+  "options": [
+    {
+      "name": "Synchronous handler with inline persistence",
+      "pros": ["Simple, easy to reason about", "Single transaction boundary"],
+      "cons": ["Blocks the HTTP response", "Retry requires full re-processing"]
+    },
+    {
+      "name": "Async handler with event queue",
+      "pros": ["Non-blocking response", "Natural retry semantics"],
+      "cons": ["Adds queue dependency", "Eventual consistency complexity"]
+    }
+  ],
+  "invalidation_rationale": null
+}
+```
+
+At least 2 viable options are required. If only one option exists, provide explicit invalidation rationale for alternatives.
+
+**Step 2: Architect review (independent agent).**
+
+Spawn an Opus agent for architectural review:
+
+```
+TaskCreate(
+  subagent_type="general-purpose",
+  model="opus",
+  description="Architect review of RALPLAN-DR summary for axiom run {run-id}",
+  context={
+    "design": {design.json},
+    "ralplan_summary": {RALPLAN-DR summary from Step 1},
+    "codebase_context": {relevant codebase files},
+    "instructions": "Review the design for architectural soundness. You MUST include:
+      1. Strongest steelman counterargument (antithesis) against the favored option
+      2. At least one meaningful tradeoff tension between options
+      3. A synthesis path if one exists (combining strengths of multiple options)
+      Return JSON: { antithesis: string, tradeoff_tensions: string[], synthesis: string|null, verdict: 'approve'|'revise', revision_feedback: string|null }"
+  }
+)
+```
+
+**Step 3: Critic validation (independent agent).**
+
+Wait for the Architect to complete, then spawn:
+
+```
+TaskCreate(
+  subagent_type="general-purpose",
+  model="opus",
+  description="Critic validation of RALPLAN-DR for axiom run {run-id}",
+  context={
+    "design": {design.json},
+    "ralplan_summary": {RALPLAN-DR summary},
+    "architect_review": {Architect result from Step 2},
+    "instructions": "Critically evaluate the design deliberation. You MUST verify:
+      1. Principle-option consistency: do the options actually serve the stated principles?
+      2. Fair alternative exploration: were alternatives genuinely considered or strawmanned?
+      3. Risk mitigation clarity: are risks identified and mitigated?
+      4. Testable acceptance criteria: can each criterion be verified by a test?
+      REJECT if: shallow alternatives, driver contradictions, vague risks, or weak verification.
+      Return JSON: { verdict: 'approve'|'reject', rejection_reasons: string[]|null, improvement_suggestions: string[] }"
+  }
+)
+```
+
+**Step 4: Re-review loop (max 3 iterations).**
+
+If Critic rejects:
+1. Collect rejection feedback from Architect + Critic
+2. Planner revises the RALPLAN-DR summary incorporating feedback
+3. Return to Step 2 (Architect reviews revised summary)
+4. Return to Step 3 (Critic evaluates revised summary)
+5. If 3 iterations reached without approval, present best version to user and proceed with a note in `design.json` that deliberation did not reach consensus
+
+**Step 5: Record ADR (Architecture Decision Record).**
+
+On Critic approval, write the ADR to the run state:
+
+```json
+{
+  "decision": "Synchronous handler with inline persistence",
+  "drivers": ["Must not modify billing schema", "Minimize new dependencies"],
+  "alternatives_considered": ["Async handler with event queue"],
+  "why_chosen": "Simpler architecture, single transaction boundary, no queue dependency. The tradeoff of blocking the response is acceptable given webhook retry semantics.",
+  "consequences": ["Response time tied to DB write latency", "Must implement idempotency at handler level"],
+  "follow_ups": ["Monitor webhook response times", "Add circuit breaker if latency exceeds 3s"]
+}
+```
+
+```
+Write(".axiom/state/{run-id}/adr.json", adrJson)
+```
+
+The ADR is included in the Stage 6 PR body for reviewers to understand the design rationale.
+
 ### Generate Feature Plan
 
 Opus reads `design.json` and the full codebase context within scope, then produces `feature-plan.json`:
@@ -1267,13 +1401,35 @@ INSTRUCTIONS
    - Does every return shape match?
    - Are all declared side effects present?
    - Did you touch any restricted file? (If yes, undo immediately)
-6. Commit your changes:
+6. If you encounter a contract ambiguity or need coordination with another unit,
+   signal the orchestrator via SendMessage BEFORE proceeding:
+   SendMessage(to="lead", message="SIGNAL:AMBIGUITY unit={unit-id} issue={description}")
+   SendMessage(to="lead", message="SIGNAL:COORDINATE unit={unit-id} needs={other-unit-id} reason={description}")
+   Continue working on unblocked parts while waiting for a response.
+7. Commit your changes:
    git add {contract.files}
    git commit -m "feat({unit-id}): implement {unit-id} per contract"
-7. Report completion
+8. Report completion
 ```
 
 The enhanced prompt structure separates contract, constraints, and instructions into visually distinct blocks. This reduces the chance of agents drifting from contract requirements mid-implementation. The self-check step (5) acts as a lightweight pre-gate before the formal inline contract gate runs.
+
+### Inter-Agent Signal Protocol
+
+Stage 3 agents can signal the orchestrator for two types of issues:
+
+**`SIGNAL:AMBIGUITY`** — The contract is unclear about a specific behavior. The orchestrator:
+1. Reads the ambiguity description
+2. Checks if `design.json` or the ADR resolves it
+3. If resolved: sends clarification back via `SendMessage(to="{agent-name}", message="CLARIFY: {resolution}")`
+4. If not resolved: pauses the agent, asks the user via `AskUserQuestion`, then relays the answer
+
+**`SIGNAL:COORDINATE`** — The agent needs to coordinate with another unit (e.g., shared interface, import dependency not captured in contracts). The orchestrator:
+1. Checks if the dependency is already in `feature-plan.json.merge_order`
+2. If yes: sends the other unit's contract to the requesting agent
+3. If no: this is an undiscovered dependency. The orchestrator updates the feature plan and may re-sequence the merge order
+
+Signals are optional — agents should attempt to resolve ambiguities from the contract first. Signals are for genuine blockers, not design questions.
 
 **Parallelism control:** Spawn agents up to the `parallelism` value from the feature plan. If `parallelism` is 2 and there are 4 units, spawn the first 2, wait for them to complete, then spawn the next 2 (respecting dependency order).
 
@@ -1577,6 +1733,44 @@ Persist the report for Stage 5 to reference on resume:
 ```
 Write(".axiom/state/{run-id}/validation-report.json", validationReport)
 ```
+
+### Step 5.5: Browser-Based Verification (optional)
+
+If the project has a web UI and Playwright or browser automation tools are available, run UI-level verification after automated tests pass. This catches "Potemkin interfaces" — features that pass unit tests but don't actually work in the browser.
+
+**Activation:** This step runs only when ALL of these conditions are met:
+1. The project has a web entry point (detected via `package.json` scripts: `"start"`, `"dev"`, or `"serve"`)
+2. Playwright MCP tools are available (`mcp__plugin_playwright_playwright__*`)
+3. At least one acceptance criterion references user-facing behavior (e.g., "user can see...", "page displays...", "form submits...")
+
+**Execution:**
+1. Start the development server:
+   ```
+   Bash("cd {worktree_path} && {start_command} &", run_in_background=true)
+   ```
+   Wait for the server to be ready (poll localhost until HTTP 200).
+
+2. For each UI-related acceptance criterion, use Playwright to:
+   - Navigate to the relevant page
+   - Take a snapshot of the page state
+   - Verify the expected elements/behavior exist
+   - Capture a screenshot as evidence
+
+3. Record results in the validation report:
+   ```json
+   {
+     "browser_verification": {
+       "status": "pass|fail|skipped",
+       "checks": [
+         { "criterion": "webhook status page shows events", "status": "pass", "screenshot": "browser-check-1.png" }
+       ]
+     }
+   }
+   ```
+
+4. Stop the development server.
+
+**If Playwright is not available or the project has no web UI, skip this step silently.** Browser verification is additive — it does not replace automated tests.
 
 ### Step 6: Update PRD Story Status
 

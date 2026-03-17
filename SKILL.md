@@ -403,7 +403,19 @@ Project memory provides cross-run context:
 
 Store as `project_memory` for use in Phase A question generation and Phase B approach design.
 
-#### Step 1: Detect Project Type
+#### Step 1: Detect Project Type and Index Codebase
+
+**MCP Context Engine detection (optional enhancement):**
+
+Before spawning exploration agents, check if a semantic code indexing MCP is available (Augment Context Engine, Zilliz claude-context, or similar):
+
+```
+Check if MCP tools matching "auggie", "context_engine", or "semantic_search" are available in the current session.
+```
+
+If a context engine MCP is available, prefer it for all codebase exploration in this and subsequent stages. The MCP provides semantic dependency graph queries that are significantly more accurate than raw Glob/Grep on large codebases (documented 70%+ performance improvement). This is optional — axiom falls back to direct exploration if no MCP is available.
+
+**Project type detection:**
 
 Spawn a Haiku agent to inspect the codebase:
 
@@ -418,9 +430,16 @@ Agent(
 - **Brownfield**: source files exist AND the feature description references modifying or extending existing functionality
 - **Greenfield**: new project or standalone new feature with no existing code context
 
-For brownfield projects, also spawn a targeted explore to map relevant codebase areas:
+**Codebase mapping (brownfield projects):**
+
+For brownfield projects, map relevant codebase areas. Use MCP context engine if available, otherwise spawn an explore agent:
 
 ```
+// If MCP context engine is available:
+Use semantic search to find modules, functions, and dependencies related to: '{feature description}'
+Return: file paths, dependency graph, key patterns, architectural layers
+
+// Otherwise, fall back to direct exploration:
 Agent(
   subagent_type="general-purpose",
   model="haiku",
@@ -428,7 +447,7 @@ Agent(
 )
 ```
 
-Store the result as `codebase_context` for use in question generation.
+Store the result as `codebase_context` for use in question generation. If a context engine was used, store `"context_source": "mcp"` in the run state for downstream stages to also prefer MCP queries.
 
 #### Step 2: Initialize Interview State
 
@@ -1020,8 +1039,14 @@ Read the design:
 Read(".axiom/state/{run-id}/design.json")
 ```
 
-Explore the codebase within the declared scope:
+Explore the codebase within the declared scope. If `context_source: "mcp"` is set in run state (from Stage 0 MCP detection), prefer semantic queries over raw file exploration:
+
 ```
+// If MCP context engine available:
+Query dependency graph for modules in {scope directories}
+Retrieve interfaces, exports, and type definitions relevant to {goals}
+
+// Otherwise:
 Glob(pattern="**/*", path="{scope directories}")
 Read({key files in scope})
 ```
@@ -2409,12 +2434,18 @@ Bash("omc notify 'Axiom pipeline {failed|cancelled} at Stage {N}: {reason}' || t
 
 This is best-effort -- if OMC is not installed or notifications are not configured, the command fails silently (`|| true`). No axiom functionality depends on notifications.
 
-**Step 8: Clear run state**
+**Step 8: Clear run state and snapshots**
 
 ```
 Bash("rm -f .axiom/state/run-state.json")
 Bash("rm -f .axiom/state/{run-id}/agent-status.json")
 Bash("rm -f .axiom/state/{run-id}/correction-loop.json")
+Bash("rm -rf .axiom/state/{run-id}-snapshots")
+```
+
+Clean up stage snapshot tags (best-effort):
+```
+Bash("git tag -l 'axiom/{run-id}/*' | xargs -r git tag -d 2>/dev/null || true")
 ```
 
 ---
@@ -2766,9 +2797,47 @@ No hard timeout on queuing. The pipeline waits indefinitely for a slot. The user
 
 <Checkpoint_Gate>
 
+## Stage Snapshots
+
+At every stage boundary (regardless of checkpoint_mode), create a git tag and state snapshot for rollback:
+
+```
+Bash("cd {worktree_path} && git tag axiom/{run-id}/stage-{N}-complete 2>/dev/null || true")
+Bash("cp -r .axiom/state/{run-id} .axiom/state/{run-id}-snapshots/stage-{N} 2>/dev/null || true")
+```
+
+This enables `--rollback-to-stage N` to restore state and re-run from any stage boundary.
+
+### Rollback Protocol (`--rollback-to-stage N`)
+
+When invoked with `--rollback-to-stage {N}`:
+
+1. Read `run-state.json` to determine the current `run_id`
+2. Verify the snapshot exists: `.axiom/state/{run-id}-snapshots/stage-{N}/`
+3. Restore state:
+   ```
+   Bash("rm -rf .axiom/state/{run-id}")
+   Bash("cp -r .axiom/state/{run-id}-snapshots/stage-{N} .axiom/state/{run-id}")
+   ```
+4. Reset the git worktree to the tagged commit:
+   ```
+   Bash("cd {worktree_path} && git reset --hard axiom/{run-id}/stage-{N}-complete")
+   ```
+5. Update `run-state.json` to point to stage N+1
+6. Resume the pipeline from stage N+1
+
+**Use cases:**
+- Stage 3 went wrong: `--rollback-to-stage 2` restores contracts and re-runs implementation
+- Stage 5 review rejected: `--rollback-to-stage 2` to try a different decomposition
+- Combined with `--fork`: fork at stage 2, try different contracts on the fork
+
+**Snapshot cleanup:** Snapshots are cleaned up at Stage 6 completion (successful pipeline). On cancellation, snapshots are preserved for debugging.
+
+---
+
 ## Checkpoint Gate (optional — `config.json.checkpoint_mode`)
 
-When `checkpoint_mode` is `true`, the pipeline pauses at each stage boundary. The gate fires **after** the cancel sentinel check and **before** the run-state update for the incoming stage. It presents a summary of the just-completed stage and asks the user whether to proceed.
+When `checkpoint_mode` is `true`, the pipeline pauses at each stage boundary. The gate fires **after** the cancel sentinel check, **after** the stage snapshot, and **before** the run-state update for the incoming stage. It presents a summary of the just-completed stage and asks the user whether to proceed.
 
 ### Checkpoint Summaries
 

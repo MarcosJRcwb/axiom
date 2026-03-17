@@ -1,12 +1,18 @@
 # Axiom
 
+> **axiom** /ˈak.si.əm/ — from Greek *axioma* ("that which is thought worthy"), from *axios* ("worthy"). A statement accepted as true without proof, serving as a starting point for further reasoning.
+>
+> In mathematics, axioms are the foundational truths from which all theorems are derived. You don't prove an axiom — you build on it. Everything that follows must be consistent with it, or the system collapses.
+
+**That's what this pipeline does.** You state the premise — the feature you want. Axiom treats it as a foundational constraint and derives everything from it: the design, the contracts, the implementation, the tests, the review. Every stage must be consistent with the premise, or it doesn't pass the gate. No hand-waving. No "it looks about right." If the proof contradicts the axiom, the proof is wrong.
+
 **The most rigorous autonomous development pipeline for Claude Code. Contract-enforced, test-first, self-correcting.**
 
 ![Axiom](docs/banner.png)
 
 One command. Eight stages. A pull request built from constraints — not vibes.
 
-You state the premise. Opus derives the plan, challenges its own design choices, and reviews the result through three independent specialist agents. Sonnet implements in parallel against machine-enforceable contracts. Tests are generated *before* implementation. Failures are classified and corrected with surgical precision. The pipeline learns from every run.
+Opus derives the plan, challenges its own design choices, and reviews the result through three independent specialist agents. Sonnet implements in parallel against machine-enforceable contracts. Tests are generated *before* implementation. Failures are classified and corrected with surgical precision. The pipeline learns from every run.
 
 ```bash
 /axiom "add stripe webhook handler"

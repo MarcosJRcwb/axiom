@@ -1,18 +1,37 @@
 # Axiom
 
-**A Claude Code skill that turns a feature request into reviewed, validated, committed code through a first-principles workflow.**
+**The most rigorous autonomous development pipeline for Claude Code. Contract-enforced, test-first, self-correcting.**
 
 ![Axiom](docs/banner.png)
 
-One command. Seven stages. A pull request built from constraints.
+One command. Eight stages. A pull request built from constraints — not vibes.
 
-You state the premise. Opus derives the plan and reviews the result. Sonnet agents implement in parallel against Opus-authored contracts. Haiku verifies. The pipeline classifies failures, retries with budgets, and only escalates when it genuinely needs help.
+You state the premise. Opus derives the plan, challenges its own design choices, and reviews the result through three independent specialist agents. Sonnet implements in parallel against machine-enforceable contracts. Tests are generated *before* implementation. Failures are classified and corrected with surgical precision. The pipeline learns from every run.
 
 ```bash
 /axiom "add stripe webhook handler"
 ```
 
 ![Demo](docs/demo.gif)
+
+---
+
+## What Makes Axiom Different
+
+Most AI coding tools generate code and hope it works. Axiom enforces correctness at every boundary.
+
+| Capability | Axiom | Cursor / Copilot / Devin / Others |
+|-----------|-------|-----------------------------------|
+| **Contract enforcement** | Per-unit contracts with exact signatures, return shapes, side effects, blast radius restrictions. Machine-enforced, not advisory. | No formal contracts. Plans are natural language guidance. |
+| **Tests before implementation** | ATDD: executable acceptance tests generated from EARS-formatted requirements *before* agents write code. Agents implement against failing tests. | Tests generated after implementation (biased toward confirming what was built). |
+| **Failure classification** | Failures typed as SYNTAX/LOGIC/ARCH/AMBIGUOUS with per-type correction strategies and budgets. SYNTAX gets cheap self-correction; ARCH triggers contract rewriting. | All failures treated the same: retry with error context. |
+| **Independent review** | Three parallel specialist agents (Security, Code Quality, Acceptance) that *cannot see the design intent* — prevents anchoring bias. | Single reviewer with full context, or no independent review. |
+| **Structured deliberation** | RALPLAN-DR: mandatory antithesis (steelman the alternative), tradeoff tensions, Architecture Decision Records. Architect and Critic agents challenge every design choice. | Plan-then-execute without structured challenge. |
+| **Cross-run learning** | Project memory records codebase patterns, successful corrections, and reviewer feedback. Run N+1 is smarter than run N. | Sessions are ephemeral or cloud-persisted but not learnable. |
+| **Stage rollback** | Git tags at every stage boundary. `--rollback-to-stage 2` to try a different decomposition without restarting. | Start from scratch on failure, or hope the retry works. |
+| **Requirements notation** | EARS (Easy Approach to Requirements Syntax) — structured patterns that force completeness and are directly testable. | Free-text requirements prone to ambiguity. |
+| **Reusable playbooks** | `.axiom/playbooks/` encode domain knowledge (procedures, constraints, forbidden actions) for repeatable task types. | Start from scratch each time, or rely on prompt engineering. |
+| **Worktree isolation** | Per-feature worktree pools with per-unit sub-worktrees. Atomic slot claiming. Concurrent features without conflicts. | Most tools share a single working directory. |
 
 ---
 
@@ -38,14 +57,15 @@ Then in any project:
 
 **What happens next:**
 
-1. Brainstorming explores your idea — asks clarifying questions, proposes approaches, writes a design spec
-2. Opus scores the spec for clarity gaps and asks targeted refinement questions
-3. Haiku inspects the repo state (clean tree, branch protection, conflicts)
-4. Opus decomposes the feature into units with per-unit contracts
-5. Parallel Sonnet agents implement each unit in isolated git worktrees
-6. Haiku verifies tests, lint, and acceptance criteria
-7. Opus tests for contradictions — security, blast radius, design drift
-8. Haiku commits and opens a PR
+1. **Brainstorming** explores your idea — clarifying questions, approaches, design spec with automated review
+2. **Opus scores** the spec using EARS notation, asks targeted refinement questions, extracts structured design
+3. **Haiku inspects** the repo state (clean tree, branch protection, conflicts, worktree claim)
+4. **Opus decomposes** into units, authors per-unit contracts, runs RALPLAN-DR deliberation (Architect challenges, Critic validates, ADR recorded)
+5. **Acceptance tests generated** from EARS criteria — tests exist *before* a single line of implementation
+6. **Parallel agents implement** each unit against its contract + failing tests, with per-unit model routing (Haiku/Sonnet/Opus by complexity)
+7. **Iterative validation** — up to 5 fix-recheck cycles before escalating to the classified correction system
+8. **Three independent reviewers** (Security, Code Quality, Acceptance) evaluate without seeing the design conversation
+9. **Haiku commits** and opens a PR with the Architecture Decision Record in the body
 
 You interact during the design phase. Everything after that is autonomous.
 
@@ -60,15 +80,16 @@ Axiom is a single Claude Code skill (`SKILL.md`) that orchestrates an end-to-end
 | Stage | What happens | Model |
 |-------|-------------|-------|
 | **Pre-stage** | **Establish the Premise.** Explore context, clarify requirements, propose approaches, write & review a design spec | Opus |
-| **Stage 0** | **Refine the Premise.** Score spec clarity, ask targeted gap-fill questions, extract structured design | Opus |
-| **Stage 1** | **Inspect the System.** Check git state, branch protection, detect conflicts, claim worktree | Haiku |
-| **Stage 2** | **Derive the Axioms.** Decompose into units, author per-unit contracts with acceptance criteria | Opus |
-| **Stage 3** | **Execute the Inference.** Parallel agents, each implementing against one contract in an isolated worktree | Sonnet x N |
-| **Stage 4** | **Verify the Proof.** Run tests, type checks, lint, verify acceptance criteria | Haiku |
-| **Stage 5** | **Test for Contradictions.** Security audit, blast radius analysis, design conformance check | Opus |
-| **Stage 6** | **Commit the Result.** Conventional commit message, open PR (or direct merge) | Haiku |
+| **Stage 0** | **Refine the Premise.** Score clarity, EARS-format requirements, extract structured design with project memory context | Opus |
+| **Stage 1** | **Inspect the System.** Check git state, branch protection, detect conflicts, claim worktree. Optional MCP context engine for large codebases | Haiku |
+| **Stage 2** | **Derive the Axioms.** RALPLAN-DR deliberation (Architect + Critic challenge design), decompose into units, author per-unit contracts with path-scoped instructions, generate PRD, record ADR | Opus |
+| **Stage 2.5** | **Generate the Tests.** ATDD: create executable acceptance tests from EARS criteria. Tests must fail (RED). Agents implement against them | Sonnet |
+| **Stage 3** | **Execute the Inference.** Parallel agents with per-unit model routing, each implementing against one contract + failing tests in an isolated worktree. Inter-agent signal protocol for ambiguities | Haiku/Sonnet/Opus |
+| **Stage 4** | **Verify the Proof.** Iterative validation cycling (max 5 fix-recheck rounds), update PRD per-story status, optional browser-based verification via Playwright | Haiku |
+| **Stage 5** | **Test for Contradictions.** Three parallel independent specialist reviewers (Security, Code Quality, Acceptance) who cannot see the design intent | Opus x 3 |
+| **Stage 6** | **Commit the Result.** PRD completion gate, conventional commit, PR with ADR in body, stage snapshot cleanup | Haiku |
 
-Each stage must pass its gate before the next begins. Failures enter a correction chain that classifies the problem before retrying.
+Each stage must pass its gate before the next begins. Failures enter a classified correction chain with per-type budgets and cross-run learning.
 
 ### Invocation Modes
 
@@ -81,6 +102,18 @@ Each stage must pass its gate before the next begins. Failures enter a correctio
 
 # From an existing design spec — validates and refines before pipeline
 /axiom --spec docs/specs/2026-03-15-webhooks-design.md
+
+# With a reusable playbook — domain knowledge seeds the design
+/axiom --playbook api-endpoint "add user preferences endpoint"
+
+# Plan only — design + contracts, no implementation
+/axiom --plan-only "add billing integration"
+
+# Review only — validate an existing branch against its contracts
+/axiom --review-only --branch feature/billing
+
+# Roll back to a stage and re-run with different approach
+/axiom --rollback-to-stage 2
 
 # Resume an interrupted run
 /axiom --resume ax-a3f2c1d9
@@ -109,15 +142,19 @@ Each stage must pass its gate before the next begins. Failures enter a correctio
 
 ## Why This Exists
 
-Most AI coding workflows are either too simple (one-shot generation with no review) or require manual orchestration across multiple sessions.
+Most AI coding workflows generate code and hope for the best. Even sophisticated tools like Cursor, Copilot Agent, and Devin lack formal contracts between their planning and implementation phases. The result: implementation drift, unverified assumptions, and "tests that pass because they test what was built, not what was specified."
 
-Axiom solves this by applying three constraints:
+Axiom applies five constraints that no other tool enforces together:
 
-**Separation of concerns.** Opus derives the plan and reviews the result. Sonnet implements. The model that designed the architecture is not the same one reviewing its own implementation.
+**Contract enforcement.** Each implementation unit gets an Opus-authored contract specifying exact function signatures, return shapes, side effects, and restricted files. Agents implement against these contracts — not a vague description. Violations are caught at the contract gate.
 
-**Contract enforcement.** Each implementation unit gets an Opus-authored contract specifying inputs, outputs, dependencies, and acceptance criteria. Agents implement against these contracts — not a vague description. Violations are caught at verification.
+**Tests before code.** Acceptance tests are generated from EARS-formatted requirements *before* implementation begins. Agents implement against failing tests, not just contract text. This eliminates the "tests confirm what was built" bias.
 
-**Classified self-correction.** Failures are typed (`SYNTAX`, `LOGIC`, `ARCH`, `AMBIGUOUS`) and routed to the appropriate fix strategy with per-unit budgets. The pipeline only escalates when it has exhausted its correction capacity — with a clear report of what it tried.
+**Separation of design and review.** The model that designed the architecture (Opus) is not the same agent reviewing its implementation. Three independent specialist reviewers (Security, Quality, Acceptance) evaluate the code *without seeing the design conversation* — preventing anchoring bias.
+
+**Structured deliberation.** Every design choice goes through a RALPLAN-DR challenge: an independent Architect steelmans the alternative, a Critic validates principles, and an Architecture Decision Record documents why the chosen approach was selected over alternatives.
+
+**Classified self-correction.** Failures are typed (`SYNTAX`, `LOGIC`, `ARCH`, `AMBIGUOUS`) and routed to the appropriate fix strategy with per-unit budgets. The pipeline learns from corrections across runs via project memory.
 
 ---
 
@@ -133,40 +170,54 @@ Brainstorming (Opus)
   │
   ▼
 Stage 0 — Refine the Premise (Opus)
-  │ Score spec clarity per dimension
-  │ Ask up to 3 targeted gap-fill questions
-  │ Extract structured design with goals, constraints, approach
+  │ Load project memory (cross-run learnings)
+  │ EARS-format requirements, score clarity, extract design
+  │ [snapshot]
   │
   ▼
 Stage 1 — Inspect the System (Haiku)
   │ Git status, branch protection, conflict scan
-  │ Claim a worktree slot from the pool
+  │ Claim worktree slot, optional MCP context engine
+  │ [snapshot]
   │
   ▼
 Stage 2 — Derive the Axioms (Opus)
-  │ Decompose feature into units
-  │ Author per-unit contracts with acceptance criteria
-  │ Independent critic reviews contracts before implementation
+  │ RALPLAN-DR deliberation (Architect challenges, Critic validates)
+  │ Decompose → per-unit contracts + path-scoped instructions
+  │ Generate PRD, record ADR
+  │ [snapshot]
   │
   ▼
-Stage 3 — Execute the Inference (Sonnet × N)
-  │ Each agent gets one contract, works in isolated worktree
-  │ Agents are independent — coordination is via contracts
+Stage 2.5 — Generate Tests (Sonnet)
+  │ ATDD: create acceptance tests from EARS criteria
+  │ Tests MUST fail (RED phase)
+  │
+  ▼
+Stage 3 — Execute the Inference (Haiku/Sonnet/Opus × N)
+  │ Per-unit model routing by complexity
+  │ Each agent: contract + failing tests + isolated worktree
+  │ Inter-agent signal protocol for ambiguities
+  │ [snapshot]
   │
   ▼
 Stage 4 — Verify the Proof (Haiku)
-  │ Run tests, type checks, lint
-  │ Failures → classify → correct → retry (per-unit budgets)
+  │ Iterative validation cycling (max 5 rounds)
+  │ Optional browser-based verification (Playwright)
+  │ Update PRD per-story status
+  │ [snapshot]
   │
   ▼
-Stage 5 — Test for Contradictions (Opus)
-  │ Security analysis, blast radius check
-  │ Does the implementation contradict the premise?
+Stage 5 — Test for Contradictions (Opus × 3)
+  │ Three parallel independent reviewers:
+  │   Security │ Code Quality │ Acceptance
+  │ Reviewers cannot see design intent
+  │ [snapshot]
   │
   ▼
 Stage 6 — Commit the Result (Haiku)
-  │ Conventional commit, open PR to target branch
-  │ Worktree cleanup, state archival
+  │ PRD completion gate, conventional commit
+  │ PR with ADR in body, worktree cleanup
+  │ Update project memory with learnings
   │
   ▼
 Pull request.
@@ -192,20 +243,32 @@ All state lives under `.axiom/` in your project root:
 ```
 .axiom/
 ├── config.json                      # Delivery config (PR vs direct merge)
+├── project-memory.json              # Cross-run learnings (committed to repo)
+├── playbooks/                       # Reusable task templates
+│   └── api-endpoint.md
+├── instructions/                    # Path-scoped conventions
+│   └── api-conventions.md
 ├── worktrees/
 │   ├── pool.json                    # Slot pool for concurrent features
 │   └── {slot}/                      # Git worktrees, one per active feature
 └── state/
-    └── {run-id}/
-        ├── design.json              # Goals, constraints, chosen approach
-        ├── interview-spec.md        # Crystallized feature spec
-        ├── feature-plan.json        # Unit decomposition
-        ├── contracts/{unit-id}.json # Per-unit Opus-authored contracts
-        ├── corrections.json         # Retry budget tracking
-        └── validation-report.json   # Stage 4 → Stage 5 handoff
+    ├── {run-id}/
+    │   ├── design.json              # Goals, constraints, EARS criteria
+    │   ├── adr.json                 # Architecture Decision Record
+    │   ├── interview-spec.md        # Crystallized feature spec
+    │   ├── feature-plan.json        # Unit decomposition
+    │   ├── contracts/{unit-id}.json # Per-unit contracts with conventions
+    │   ├── prd.json                 # PRD with per-story pass/fail tracking
+    │   ├── corrections.json         # Retry budget tracking
+    │   ├── correction-loop.json     # Session-persistent correction state
+    │   └── validation-report.json   # Stage 4 → Stage 5 handoff
+    └── {run-id}-snapshots/          # Stage boundary snapshots for rollback
+        ├── stage-0/
+        ├── stage-2/
+        └── ...
 ```
 
-No external tools, no MCP servers, no plugin dependencies. Only `git` and `gh` CLI.
+No external tools, no MCP servers, no plugin dependencies required. Only `git` and `gh` CLI. Optional enhancements: MCP context engine for large codebases, OMC notifications, Playwright for browser verification.
 
 ---
 
@@ -243,10 +306,11 @@ The pipeline checks for this sentinel at each stage boundary, releases the workt
 
 ## Known Limitations
 
-- **Context window pressure.** Large codebases can push context limits during design and review. The pipeline uses targeted exploration, but very large monorepos may need scope constraints.
-- **Test infrastructure required.** Stage 4 verification is only as good as your test setup. If the project has no tests, verification gates pass trivially.
-- **Single-session pipeline.** Each run lives in one Claude Code session. If the session crashes, use `--resume` to pick up from the last completed stage.
+- **Context window pressure.** Large codebases can push context limits. Mitigated by optional MCP context engine integration (Augment, Zilliz) and targeted exploration, but very large monorepos may still need scope constraints.
+- **Test infrastructure benefits quality.** Stage 2.5 generates acceptance tests from contracts, and Stage 4 can generate baseline tests if none exist. But projects with mature test suites get stronger verification.
+- **Single-session pipeline.** Each run lives in one Claude Code session. If the session crashes, `--resume` picks up from the last completed stage. Correction loops persist across session boundaries via `correction-loop.json`.
 - **No CI integration.** The pipeline runs locally. It creates the PR — your CI takes over from there.
+- **Monolithic architecture.** The pipeline is a single SKILL.md. Partial usage is supported via `--plan-only` and `--review-only`, but individual stages cannot be mixed with other tools' outputs (yet).
 
 ---
 

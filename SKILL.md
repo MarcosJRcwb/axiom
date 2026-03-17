@@ -13,7 +13,7 @@ license: Apache-2.0
 compatibility: Requires git and gh CLI (authenticated). Optional OMC integration for notifications and project memory.
 metadata:
   author: Guipetris
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 <Purpose>

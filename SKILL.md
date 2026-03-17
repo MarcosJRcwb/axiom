@@ -122,6 +122,48 @@ Parse `{{ARGUMENTS}}` to determine invocation mode. **All modes route through br
 - Use case: review an existing implementation against its contracts. Works for manual implementations or code from other tools.
 - Requires: `.axiom/state/{run-id}/contracts/` must exist with valid contracts for the branch.
 
+**Playbook mode:** `/axiom --playbook {name} "feature description"`
+- Check `.axiom/playbooks/{name}.md` exists
+- Read the playbook and inject its content into the brainstorming pre-stage:
+  - **Procedure** steps seed the design exploration
+  - **Constraints** become hard constraints in `design.json`
+  - **Forbidden Actions** become `restricted` entries in `design.json` and `restricted_from` in contracts
+  - **Required from User** items are asked via `AskUserQuestion` before brainstorming proceeds
+- The feature description is layered on top of the playbook template
+- Use case: repeatable patterns like "add API endpoint", "add database migration", "add auth flow"
+
+**Playbook format** (`.axiom/playbooks/{name}.md`):
+
+```markdown
+---
+name: api-endpoint
+description: Add a new REST API endpoint
+applyTo: "src/api/**"
+---
+
+## Procedure
+1. Define route in router file
+2. Create handler with input validation
+3. Add service layer function
+4. Add database query if needed
+5. Write integration test
+
+## Constraints
+- All endpoints must return RFC 7807 error format
+- Input validation via Zod schemas
+- No direct DB access from handlers
+
+## Forbidden Actions
+- Do not modify existing endpoint signatures
+- Do not add new dependencies without justification
+
+## Required from User
+- Endpoint path and HTTP method
+- Request/response schema description
+```
+
+Playbooks are committed to the repo and shared via git. They encode tribal knowledge into repeatable automation.
+
 **Flags:**
 - `--init` : Allow git init if no .git directory exists
 - `--ticket {id}` : Ticket-driven mode (ticket seeds brainstorming)
@@ -130,6 +172,8 @@ Parse `{{ARGUMENTS}}` to determine invocation mode. **All modes route through br
 - `--plan-only` : Stop after Stage 2 (planning + contracts)
 - `--review-only --branch {name}` : Run only Stage 4 + 5 on an existing branch
 - `--critic {architect|critic|codex}` : Select Stage 5 reviewer type (default: architect)
+- `--playbook {name}` : Load a playbook template to seed brainstorming
+- `--rollback-to-stage {N}` : Roll back to a stage boundary and re-run from there
 
 ---
 
@@ -558,9 +602,28 @@ When ambiguity ≤ 20% (or early exit accepted), use Opus to generate the spec a
 ## Non-Goals
 - {excluded scope 1}
 
-## Acceptance Criteria
-- [ ] {testable criterion 1}
-- [ ] {testable criterion 2}
+## Acceptance Criteria (EARS notation)
+
+Requirements MUST use EARS (Easy Approach to Requirements Syntax) patterns for structured, testable criteria. Use SHALL exclusively (never "should", "may"). One requirement per line.
+
+- [ ] THE SYSTEM SHALL {ubiquitous behavior}
+- [ ] WHEN {event} THE SYSTEM SHALL {response}
+- [ ] WHILE {state} THE SYSTEM SHALL {behavior}
+- [ ] WHERE {feature/condition} THE SYSTEM SHALL {behavior}
+- [ ] THE SYSTEM SHALL NOT {unwanted behavior}
+- [ ] WHEN {condition} AND {condition} THE SYSTEM SHALL {behavior}
+
+**Completeness check:** Every spec MUST include at least:
+- 1+ ubiquitous requirements (core behavior that is always active)
+- 1+ event-driven requirements (what happens when specific actions occur)
+- 1+ unwanted behavior requirements (what must NOT happen -- error cases, security constraints)
+
+Example:
+- [ ] THE SYSTEM SHALL validate Stripe webhook signatures using HMAC-SHA256
+- [ ] WHEN a webhook event is received THE SYSTEM SHALL persist it to the events table
+- [ ] WHEN a duplicate event ID is received THE SYSTEM SHALL return 200 without re-processing
+- [ ] THE SYSTEM SHALL NOT store raw webhook payloads containing PII in application logs
+- [ ] WHILE the event store is unavailable THE SYSTEM SHALL queue events for retry
 
 ## Assumptions Exposed
 | Assumption | Challenge Applied | Resolution |
@@ -582,10 +645,17 @@ Extract fields from the interview spec and map to `design.json` fields:
 |---|---|
 | Goal section | `goals[]` (split into discrete statements) |
 | Constraints section | `constraints[]` |
-| Acceptance Criteria section | `acceptance_criteria[]` |
+| Acceptance Criteria (EARS) | `acceptance_criteria[]` (preserve EARS notation verbatim) |
 | Technical Context / codebase findings | `scope[]` (directories referenced) |
 | Non-Goals section | `restricted[]` (directories explicitly excluded) |
 | Final Ambiguity Score | `ambiguity_score` |
+| EARS unwanted behavior items | Also added to `constraints[]` (double-encoded for enforcement) |
+
+**EARS criteria in design.json** must preserve the EARS keywords (WHEN, WHILE, WHERE, SHALL, SHALL NOT) verbatim. Stage 2 uses these keywords to categorize criteria and generate targeted tests:
+- `SHALL` / `SHALL NOT` → unit test assertions
+- `WHEN ... SHALL` → event-driven test cases (trigger → verify response)
+- `WHILE ... SHALL` → state-dependent test cases (setup state → verify behavior)
+- `WHERE ... SHALL` → feature-flag or configuration-dependent tests
 
 **Resume checkpoint:** After Phase A translation completes and before Phase B begins, write a partial `design.json` so that a crash or interruption during approach selection can be detected and resumed:
 
@@ -1152,6 +1222,33 @@ One contract per unit. Each contract is Opus's design decision -- not a transcri
 - `dependencies`: Other units this unit depends on (must be implemented first or in parallel with merge)
 - `restricted_from`: Files this unit's agent is forbidden from touching
 
+**Inject path-scoped instructions into contracts:**
+
+Before writing each contract, check if `.axiom/instructions/` directory exists. If it does, match each instruction file's `applyTo` glob against the contract's `files[]`:
+
+```
+Glob(pattern="*.md", path=".axiom/instructions/")
+```
+
+For each instruction file, read its frontmatter `applyTo` field. If any file in the contract matches the glob, append the instruction content to a `conventions` field in the contract:
+
+```json
+{
+  "unit_id": "unit-webhook-handler",
+  "files": ["src/api/webhooks.ts"],
+  "conventions": [
+    "All endpoints must return RFC 7807 error format",
+    "Input validation via Zod schemas",
+    "All handlers must be async"
+  ],
+  ...
+}
+```
+
+Also check for `AGENTS.md` files in directories matching the contract's file scope. If found, extract relevant conventions.
+
+Path-scoped instructions ensure Stage 3 agents receive module-specific conventions without Opus having to manually specify every pattern. The instruction files are committed to the repo and versioned.
+
 Write each contract:
 ```
 Write(".axiom/state/{run-id}/contracts/{unit-id}.json", contractJson)
@@ -1242,6 +1339,72 @@ The PRD serves three purposes:
 - **Stage 4** updates `passes` per story based on test/validation results
 - **Correction system** targets only stories with `passes: false`
 - **Stage 6** blocks if any story has `passes: false`
+
+### Stage 2.5: Generate Acceptance Tests (ATDD)
+
+Before implementation begins, generate executable acceptance tests from EARS-formatted contract criteria. This follows the Acceptance Test-Driven Development pattern: tests exist FIRST, agents implement against failing tests.
+
+**Step 1: Detect project test framework.**
+
+```
+Bash("cd {worktree_path} && ls jest.config* vitest.config* pytest.ini conftest.py Cargo.toml go.mod 2>/dev/null")
+```
+
+Map to test framework: Jest, Vitest, pytest, cargo test, go test, etc.
+
+**Step 2: Generate acceptance tests from EARS criteria.**
+
+Spawn a Sonnet agent to generate test files:
+
+```
+TaskCreate(
+  subagent_type="general-purpose",
+  model="sonnet",
+  description="Generate ATDD acceptance tests from EARS criteria for axiom run {run-id}",
+  context={
+    "contracts": {all contract JSONs},
+    "design_criteria": {EARS-formatted acceptance_criteria from design.json},
+    "test_framework": "{detected framework}",
+    "worktree_path": "{worktree_path}",
+    "instructions": "Generate one test file per unit contract. Each EARS criterion maps to a test case:
+
+      - THE SYSTEM SHALL {X} → test that X is true in all cases
+      - WHEN {event} THE SYSTEM SHALL {response} → test that triggering {event} produces {response}
+      - WHILE {state} THE SYSTEM SHALL {behavior} → test that sets up {state} then verifies {behavior}
+      - WHERE {condition} THE SYSTEM SHALL {behavior} → test with and without {condition}
+      - THE SYSTEM SHALL NOT {X} → test that X is prevented/rejected
+      - WHEN {A} AND {B} THE SYSTEM SHALL {C} → test with both conditions true
+
+      Test file naming: {unit-id}.acceptance.test.{ext}
+      Tests MUST reference contract function signatures for imports.
+      Tests MUST be implementation-independent — test behavior, not internals.
+      Commit tests to the worktree."
+  }
+)
+```
+
+**Step 3: Run tests — they MUST fail (RED phase).**
+
+```
+Bash("cd {worktree_path} && {test_command} --testPathPattern='acceptance' 2>&1 || true")
+```
+
+- If all tests fail: correct — implementation does not exist yet. Proceed.
+- If some tests pass: the criterion is already satisfied by existing code. Mark those PRD stories as pre-satisfied and skip them in Stage 3.
+- If test generation itself fails (syntax errors in tests): fix the test files before proceeding.
+
+**Step 4: Pass test file paths to Stage 3 agents.**
+
+Each Stage 3 agent receives its acceptance test file alongside the contract:
+```json
+{
+  "contract": {contract JSON},
+  "acceptance_test_file": ".axiom/state/{run-id}/tests/{unit-id}.acceptance.test.{ext}",
+  "instruction_addendum": "Your implementation MUST make all tests in the acceptance test file pass. Run the tests after implementation to verify."
+}
+```
+
+This creates a tight feedback loop: agents implement against concrete failing tests, not abstract contract text. Stage 4 then verifies all acceptance tests pass as part of validation.
 
 ---
 

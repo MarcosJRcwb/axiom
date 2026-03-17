@@ -1176,17 +1176,34 @@ Pool slots remain at 3 (3 simultaneous features). Within each slot, N agent sub-
 
 ### Per-Agent Lifecycle
 
-For each unit in `feature-plan.json`, spawn a Sonnet agent via TaskCreate.
+For each unit in `feature-plan.json`, determine the appropriate model tier based on contract complexity, then spawn the agent.
 
-Before spawning each agent, record timing:
+**Model routing per unit:**
+
+Evaluate each contract to determine complexity:
+- **File count**: `contract.files.length`
+- **Function count**: `contract.function_signatures.length`
+- **Side effect count**: `contract.side_effects.length`
+- **Has dependencies**: `contract.dependencies.length > 0`
+
+Routing heuristic:
+| Condition | Model | Rationale |
+|-----------|-------|-----------|
+| 1 file, <=2 functions, 0 side effects, no dependencies | **haiku** | Trivial unit (type export, config, constants) |
+| 5+ files OR 8+ functions OR complex side effects (DB migrations, API integrations) | **opus** | Architecturally complex unit needing stronger reasoning |
+| Everything else | **sonnet** | Standard implementation (default) |
+
+Store the chosen model in `agent-status.json` for each unit for HUD display and timing.
+
+Before spawning each agent, record timing with the actual model tier:
 ```
-Bash("node ~/.claude/hud/axiom-timing.mjs --start-agent 3 {unit-id} sonnet || true")
+Bash("node ~/.claude/hud/axiom-timing.mjs --start-agent 3 {unit-id} {model_tier} || true")
 ```
 
 ```
 TaskCreate(
   subagent_type="general-purpose",
-  model="sonnet",
+  model="{model_tier}",
   description="Implement unit {unit-id} per contract",
   context={
     "contract": {contract JSON},
@@ -1659,74 +1676,113 @@ Write(".axiom/state/run-state.json", {
 })
 ```
 
-### Three-Lens Review (Independent Reviewer)
+### Three-Lens Review (Parallel Independent Specialists)
 
-Stage 5 review MUST be performed by a **separate agent** spawned via TaskCreate -- NOT inline by the orchestrating Opus that designed the contracts. This prevents self-review bias: the model that designed the architecture must not be the same one evaluating its own implementation.
+Stage 5 review MUST be performed by **three separate specialist agents** spawned in parallel via TaskCreate -- NOT inline by the orchestrating Opus that designed the contracts. This prevents self-review bias and ensures each lens gets focused attention from a dedicated agent.
 
-**Reviewer selection:** Parse `--critic=` flag from invocation arguments if present. Options: `architect` (default), `critic`, `codex`. Store in run state for the reviewer dispatch.
-
-**Spawn the reviewer:**
-
-```
-TaskCreate(
-  subagent_type="general-purpose",
-  model="opus",
-  description="Independent Stage 5 review for axiom run {run-id}",
-  context={
-    "role": "independent_reviewer",
-    "critic_mode": "{architect|critic|codex}",
-    "contracts": {all contract JSONs from .axiom/state/{run-id}/contracts/},
-    "implementation_diff": {output of: git diff {base-branch}...feature/ax-{run-id}-{slug}},
-    "validation_report": {content of .axiom/state/{run-id}/validation-report.json},
-    "prd_status": {content of .axiom/state/{run-id}/prd.json},
-    "restricted_files": {from feature-plan.json}
-  }
-)
-```
-
-**IMPORTANT:** Do NOT pass `design.json`, interview transcripts, brainstorming spec, or the design conversation history to the reviewer. The reviewer sees only:
+**IMPORTANT:** Do NOT pass `design.json`, interview transcripts, brainstorming spec, or the design conversation history to any reviewer. Reviewers see only:
 - What was contracted (contracts)
 - What was built (implementation diff)
 - What was verified (validation report + PRD status)
 - What was off-limits (restricted files)
 
-This forces the reviewer to evaluate the implementation on its own merits, not anchored to the designer's intent.
+This forces reviewers to evaluate the implementation on its own merits, not anchored to the designer's intent.
 
-**Reviewer instructions (injected into TaskCreate):**
+**Shared context** (prepared once, passed to all three agents):
 
 ```
-You are an independent reviewer for axiom run "{run-id}". You did NOT design these contracts or write this code. Your job is to evaluate the implementation against the contracts and test evidence provided.
+shared_review_context = {
+  "contracts": {all contract JSONs from .axiom/state/{run-id}/contracts/},
+  "implementation_diff": {output of: git diff {base-branch}...feature/ax-{run-id}-{slug}},
+  "validation_report": {content of .axiom/state/{run-id}/validation-report.json},
+  "prd_status": {content of .axiom/state/{run-id}/prd.json},
+  "restricted_files": {from feature-plan.json}
+}
+```
 
-Review through three lenses:
+**Spawn all three reviewers in parallel:**
 
-LENS 1 - SECURITY:
-- Trust boundaries: Does the implementation validate inputs at boundaries?
-- Input validation: Are all external inputs sanitized?
-- Secrets exposure: Are credentials, API keys, or tokens hardcoded?
-- OWASP surface: SQL injection, XSS, CSRF, path traversal
-- Blast radius: Does the implementation touch anything beyond its declared scope?
-  Check: no file in restricted_files appears in the diff
+```
+// Agent 1: Security Reviewer
+TaskCreate(
+  subagent_type="general-purpose",
+  model="opus",
+  description="Stage 5 Security Review for axiom run {run-id}",
+  context={
+    ...shared_review_context,
+    "role": "security_reviewer",
+    "instructions": "You are a security specialist reviewing implementation for axiom run {run-id}. You did NOT design this code. Evaluate ONLY security concerns:
+    - Trust boundaries: Does the implementation validate inputs at every boundary?
+    - Input validation: Are all external inputs sanitized before use?
+    - Secrets exposure: Are credentials, API keys, or tokens hardcoded or logged?
+    - OWASP surface: SQL injection, XSS, CSRF, path traversal, insecure deserialization
+    - Blast radius: Does the implementation touch files beyond restricted_files?
+      Check: no file in restricted_files appears in the diff
+    - Dependency risk: Are new dependencies from trusted sources?
 
-LENS 2 - CODE QUALITY:
-- Contract adherence: Does the implementation match contract signatures, inputs, outputs, and side effects?
-- Anti-patterns: God objects, deep nesting, magic numbers, copy-paste duplication
-- Coupling: Tight coupling to external modules not declared in contracts?
+    Return JSON: { \"pass\": true|false, \"severity\": \"none|low|medium|high|critical\", \"findings\": [{\"file\": ..., \"line\": ..., \"issue\": ..., \"severity\": ..., \"fix_guidance\": ...}] }"
+  }
+)
 
-LENS 3 - ACCEPTANCE CRITERIA:
-- For each story in prd.json, verify the implementation delivers what the contract specified
-- Reference the validation report for test evidence
-- Flag any story with passes: false
+// Agent 2: Code Quality Reviewer
+TaskCreate(
+  subagent_type="general-purpose",
+  model="opus",
+  description="Stage 5 Code Quality Review for axiom run {run-id}",
+  context={
+    ...shared_review_context,
+    "role": "code_quality_reviewer",
+    "instructions": "You are a code quality specialist reviewing implementation for axiom run {run-id}. You did NOT design this code. Evaluate ONLY code quality:
+    - Contract adherence: Does the implementation match EVERY contract signature, input, output, and side effect exactly?
+    - Anti-patterns: God objects, deep nesting (>3 levels), magic numbers, copy-paste duplication across units
+    - Coupling: Tight coupling to external modules not declared in contracts?
+    - Naming: Are names descriptive and consistent with the codebase?
+    - Error handling: Are errors handled at boundaries, not swallowed silently?
+    - Testability: Can each unit be tested in isolation?
 
-Return a structured verdict as JSON:
+    Return JSON: { \"pass\": true|false, \"findings\": [{\"file\": ..., \"line\": ..., \"issue\": ..., \"fix_guidance\": ...}] }"
+  }
+)
+
+// Agent 3: Acceptance Criteria Reviewer
+TaskCreate(
+  subagent_type="general-purpose",
+  model="opus",
+  description="Stage 5 Acceptance Review for axiom run {run-id}",
+  context={
+    ...shared_review_context,
+    "role": "acceptance_reviewer",
+    "instructions": "You are an acceptance criteria specialist reviewing implementation for axiom run {run-id}. You did NOT design this code. Evaluate ONLY whether acceptance criteria are met:
+    - For EACH story in prd.json, verify the implementation delivers what the contract specified
+    - Reference the validation report for test evidence per criterion
+    - Flag any story with passes: false -- this is a hard failure
+    - Check: every acceptance criterion has a corresponding passing test or verifiable output
+    - Check: no criterion is met only by coincidence (e.g., test passes but for the wrong reason)
+
+    Return JSON: { \"pass\": true|false, \"criteria_results\": [{\"criterion\": ..., \"status\": \"pass|fail|untested\", \"evidence\": ..., \"concern\": ...}] }"
+  }
+)
+```
+
+**Wait for all three to complete, then merge verdicts:**
+
+```
+Aggregate rule:
+- If ANY reviewer has severity "critical" or "high" -> REJECT
+- If ANY reviewer has pass: false with fixable findings -> FIX_MINOR
+- If ALL reviewers have pass: true -> APPROVE
+- If contract adherence fails fundamentally (wrong signatures, missing units) -> RE-PLAN
+
+Merged verdict JSON:
 {
   "verdict": "APPROVE|FIX_MINOR|RE-PLAN|REJECT",
   "lens_results": {
-    "security": { "pass": true|false, "findings": [...] },
-    "code_quality": { "pass": true|false, "findings": [...] },
-    "acceptance": { "pass": true|false, "findings": [...] }
+    "security": {agent 1 result},
+    "code_quality": {agent 2 result},
+    "acceptance": {agent 3 result}
   },
-  "fixes": [...],  // only for FIX_MINOR
-  "reason": "..."  // only for RE-PLAN or REJECT
+  "fixes": [combined fixable findings from all agents],
+  "reason": "..." // only for RE-PLAN or REJECT, sourced from the rejecting agent
 }
 ```
 
@@ -2661,29 +2717,11 @@ Why bad: LOGIC budget is 2 per unit. After attempt 1, Opus should diagnose. Afte
   "test_command": null,
   "package_manager": null,
   "checkpoint_mode": false,
-  "post_impl_cleanup": false,
-  "stage3_workers": "claude",
-  "worktree_manager": "builtin"
+  "post_impl_cleanup": false
 }
 ```
 
 `test_command` and `package_manager` are auto-detected if null. Set explicitly to override auto-detection (e.g., `"test_command": "npm run test:integration"` for non-standard test scripts).
-
-### OMC Integration Options
-
-These options enhance axiom when OMC (oh-my-claudecode) is installed. All are optional -- axiom works without OMC.
-
-**`stage3_workers`**: Controls which model providers execute Stage 3 implementation units.
-- `"claude"` (default): All units implemented by Claude Sonnet via TaskCreate
-- `"mixed"`: Units assigned to different providers based on characteristics. Requires OMC `/ask` command.
-- `"codex"`: All units implemented via `omc ask codex`. Requires OMC + Codex CLI.
-- `"gemini"`: All units implemented via `omc ask gemini`. Requires OMC + Gemini CLI.
-
-When using non-Claude workers, contract enforcement remains identical -- the inline contract gate runs regardless of which model wrote the code.
-
-**`worktree_manager`**: Controls worktree creation and cleanup.
-- `"builtin"` (default): Axiom's built-in pool with atomic claim protocol
-- `"psm"`: Delegate to OMC's Project Session Manager. Uses `omc teleport` for worktree creation and provides tmux session isolation. Falls back to builtin if PSM is unavailable.
 
 ## Resume
 

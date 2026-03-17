@@ -2,18 +2,26 @@
 name: axiom
 description: >
   Single-command pipeline from idea to committed code. Runs an 8-stage fully autonomous workflow:
-  collaborative brainstorming design, Opus-driven design refinement, Opus planning, parallel
-  Sonnet implementation against Opus-authored contracts, Haiku validation, Opus security review,
-  and Haiku commit — with git worktree isolation and a self-correcting retry loop that classifies
-  failures before escalating. Use when the user says "axiom", "ax", "first-principles",
+  collaborative brainstorming design, Opus-driven design refinement with EARS requirements notation,
+  RALPLAN-DR structured deliberation, parallel Sonnet implementation against Opus-authored contracts,
+  ATDD acceptance test generation before implementation, iterative validation cycling, three parallel
+  independent security/quality/acceptance reviewers, and Haiku commit — with git worktree isolation,
+  classified self-correction (SYNTAX/LOGIC/ARCH/AMBIGUOUS) with per-unit budgets, cross-run project
+  memory, and stage rollback. Use when the user says "axiom", "ax", "first-principles",
   "full pipeline", "end-to-end", "from idea to PR", "from idea to code",
   "build this feature", "implement end-to-end", or wants a feature implemented from idea
   to committed code with no manual steps.
 license: Apache-2.0
-compatibility: Requires git and gh CLI (authenticated). Optional OMC integration for notifications and project memory.
+compatibility: >
+  Requires git and gh CLI (authenticated). Runs inside Claude Code sessions.
+  Optional enhancements: MCP context engine (Augment/Zilliz) for large codebases,
+  Playwright MCP for browser-based verification, OMC plugin for notifications.
+allowed-tools: Bash(git:*) Bash(gh:*) Bash(node:*) Bash(npm:*) Bash(python3:*) Read Write Edit Glob Grep Agent TaskCreate TaskGet TaskList TaskUpdate SendMessage AskUserQuestion Skill
 metadata:
   author: Guipetris
   version: "3.0.0"
+  repository: https://github.com/Guipetris/axiom
+  keywords: autonomous pipeline contract-enforcement atdd ears ralplan self-correction worktree
 ---
 
 <Purpose>

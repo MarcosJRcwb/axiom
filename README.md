@@ -46,13 +46,19 @@ Most AI coding tools generate code and hope it works. Axiom enforces correctness
 **Prerequisites:** [Claude Code](https://claude.ai/code) installed, `git`, and [`gh` CLI](https://cli.github.com/) authenticated.
 
 ```bash
-# Install the skill
-mkdir -p ~/.claude/skills/axiom
-cp SKILL.md ~/.claude/skills/axiom/SKILL.md
+# Criar a pasta de destino
+New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\skills\axiom"
 
-# Or clone and symlink (edits stay in sync)
-git clone https://github.com/Guipetris/axiom.git
-ln -s "$(pwd)/axiom/SKILL.md" ~/.claude/skills/axiom/SKILL.md
+# Clonar o repositório em temp
+git clone https://github.com/MarcosJRcwb/axiom.git "$env:TEMP\axiom-install"
+
+# Copiar o SKILL.md para o lugar certo
+Copy-Item "$env:TEMP\axiom-install\SKILL.md" "$env:USERPROFILE\.claude\skills\axiom\SKILL.md" -Force
+
+# Limpar temp
+Remove-Item "$env:TEMP\axiom-install" -Recurse -Force
+
+Write-Host "Axiom instalado em: $env:USERPROFILE\.claude\skills\axiom\SKILL.md"
 ```
 
 Then in any project:

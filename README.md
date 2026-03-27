@@ -51,7 +51,7 @@ mkdir -p ~/.claude/skills/axiom
 cp SKILL.md ~/.claude/skills/axiom/SKILL.md
 
 # Or clone and symlink (edits stay in sync)
-git clone https://github.com/Guipetris/axiom.git
+git clone https://github.com/baldinifabio/axiom.git
 ln -s "$(pwd)/axiom/SKILL.md" ~/.claude/skills/axiom/SKILL.md
 ```
 
